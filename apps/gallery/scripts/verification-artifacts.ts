@@ -5,6 +5,7 @@ import { assertBoundsParity, measureGlb } from '#scripts/measure-glb.js';
 import type { GeometrySummary } from '#scripts/measure-glb.js';
 import { measureStlFiles } from '#scripts/measure-stl.js';
 import {
+  validateDrawingStructure,
   validateWavefrontStructure,
   validateStepStructure,
   validateThreeMfStructure,
@@ -101,6 +102,16 @@ export const validateExportArtifact = async (input: {
       sourceUnit: 'm',
       boundsCoordinateSystem: 'y-up',
       boundsMm: { min: [...measured.boundsMm.min], max: [...measured.boundsMm.max], size: [...measured.boundsMm.size] },
+    };
+  }
+  if (input.format === 'dxf' || input.format === 'svg') {
+    assert.equal(input.files.length, 1);
+    const [drawing] = input.files;
+    assert.ok(drawing);
+    return {
+      level: 'structure',
+      checks: ['drawing container', 'nonempty cutting geometry'],
+      counts: validateDrawingStructure(input.format, drawing.bytes),
     };
   }
   return validateStructure(input.files, input.format);

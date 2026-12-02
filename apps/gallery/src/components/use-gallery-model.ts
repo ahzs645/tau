@@ -103,6 +103,7 @@ export const useGalleryModel = ({
           {
             kernel: variant.kernel,
             entryPath: variant.entry,
+            constructionEntry: variant.constructionEntry,
             files,
             operationTimeout,
             renderOptions: variant.renderOptions,

@@ -7,7 +7,7 @@ describe('public gallery verification coverage', () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
     const variants = catalogue.flatMap(({ project }) => project.variants.map((variant) => ({ project, variant })));
-    expect(variants).toHaveLength(31);
+    expect(variants).toHaveLength(45);
     for (const { project, variant } of variants) {
       expect(verificationScenarios(project, variant, false)).toEqual([{ name: 'defaults' }]);
     }
@@ -22,7 +22,10 @@ describe('public gallery verification coverage', () => {
       for (const variant of project.variants) {
         const scenarios = verificationScenarios(project, variant, true);
         expect(new Set(scenarios.map(({ name }) => name)).size).toBe(scenarios.length);
-        if (variant.id !== project.defaultVariantId) {
+        if (
+          variant.id !== project.defaultVariantId &&
+          !project.presets.some((preset) => preset.variantIds.includes(variant.id))
+        ) {
           expect(scenarios).toEqual([{ name: 'defaults' }]);
           continue;
         }
@@ -42,7 +45,7 @@ describe('public gallery verification coverage', () => {
     }
   });
 
-  it('should require all 95 public cases and 386 positive export requests for the full command', async () => {
+  it('should require all 122 public cases and 490 positive export requests for the full command', async () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
     const cases = catalogue.flatMap(({ project }) =>
@@ -51,11 +54,12 @@ describe('public gallery verification coverage', () => {
       ),
     );
     const staticCount = catalogue.filter(({ project }) => project.mode === 'static').length;
-    expect(cases.length + staticCount).toBe(95);
+    expect(cases.length + staticCount).toBe(122);
     const rejections = cases.filter(({ scenario }) => scenario.expectedError !== undefined);
     expect(rejections.map(({ project, scenario }) => `${project.id}/${scenario.name}`).sort()).toEqual([
       'bottle-separator/bed-too-small',
       'bottle-separator/invalid-bottle-gap',
+      'keyguard-with-raised-tabs/preset-2',
       'keyguard-with-raised-tabs/preset-2',
     ]);
     const keyguardRejection = rejections.find(({ project }) => project.id === 'keyguard-with-raised-tabs');
@@ -64,12 +68,12 @@ describe('public gallery verification coverage', () => {
     );
     expect(keyguardRejection?.scenario.parameters?.['generate']).toBe('keyguard frame');
     expect(keyguardRejection?.scenario.parameters?.['have_a_keyguard_frame']).toBe('no');
-    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(91);
+    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(117);
     expect(staticCount).toBe(1);
     const exports = cases
       .filter(({ scenario }) => scenario.expectedError === undefined)
-      .flatMap(({ variant }) => variant.exportFormats);
-    expect(exports).toHaveLength(386);
+      .flatMap(({ variant }) => variant.exportFormats.filter((format) => format !== 'svg' && format !== 'dxf'));
+    expect(exports).toHaveLength(490);
     expect(
       Object.fromEntries(
         ['glb', 'stl', 'step', '3mf', 'obj'].map((format) => [
@@ -78,10 +82,10 @@ describe('public gallery verification coverage', () => {
         ]),
       ),
     ).toEqual({
-      glb: 91,
-      stl: 82,
-      step: 82,
-      '3mf': 76,
+      glb: 117,
+      stl: 108,
+      step: 108,
+      '3mf': 102,
       // eslint-disable-next-line id-denylist -- Wavefront OBJ is a public export format key.
       obj: 55,
     });

@@ -6,5 +6,20 @@
   "tags": ["keyguard", "accessibility", "tablet", "AAC", "customizable"],
   "created": "2024-01-01",
   "author": "OpenSCAD Playground",
-  "runtimeKernel": "openscad"
+  "runtimeKernel": "openscad",
+  "variants": [
+    {
+      "id": "openscad",
+      "entry": "main.scad",
+      "parameterGroup": "keyguard"
+    },
+    {
+      "id": "replicad",
+      "entry": "replicad/main.ts",
+      "constructionEntry": "main.scad",
+      "renderTimeout": 300000,
+      "parameterGroup": "keyguard",
+      "exportFormats": ["glb", "stl", "3mf", "step", "svg", "dxf"]
+    }
+  ]
 }

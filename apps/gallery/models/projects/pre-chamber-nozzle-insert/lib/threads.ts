@@ -1,3 +1,5 @@
+import type { BRepBuilderAPI_MakeEdge as BRepBuilderAPI_MakeEdgeInstance } from 'libcascade';
+import { closedWire } from '../GalleryBRep/wire.js';
 /**
  * Helical thread helpers for the OpenCASCADE variant of this project.
  *
@@ -17,23 +19,12 @@
  * exact path with no sampling error and no `samplesPerTurn` knob whose value
  * traded off boolean/export robustness against smoothness.
  */
-import {
-  BRepBuilderAPI_MakeEdge,
-  BRepBuilderAPI_MakeWire,
-  BRepBuilderAPI_MakePolygon,
-  BRepLib,
-  BRepOffsetAPI_MakePipeShell,
-  Geom2d_Line,
-  Geom_CylindricalSurface,
-  gp_Ax3,
-  gp_Dir,
-  gp_Dir2d,
-  gp_Pnt,
-  gp_Pnt2d,
-} from 'libcascade';
+/**
+ * The helical thread ridge alone — BOSL2's `thread_helix()`. Fuse it onto a
+ * rod for external threads, or subtract it from a bore wall for internal ones.
+ */
+import { createTools } from './occt-utils.js';
 import type { TopoDS_Shape } from 'libcascade';
-import { cylinder, fuse, intersect } from './occt-utils.js';
-
 export type HelicalRidgeOptions = {
   /** Radius of the cylindrical surface the ridge sits on (thread root radius). */
   baseRadius: number;
@@ -51,105 +42,6 @@ export type HelicalRidgeOptions = {
   /** Extra helix generated after z=length before trimming, matching BOSL2's non-blunt thread run-out. */
   endOverrun?: number;
 };
-
-/**
- * The helical thread ridge alone — BOSL2's `thread_helix()`. Fuse it onto a
- * rod for external threads, or subtract it from a bore wall for internal ones.
- */
-export function helicalRidge(options: HelicalRidgeOptions): TopoDS_Shape {
-  const { baseRadius, pitch, length, depth } = options;
-  const flankAngleDeg = options.flankAngleDeg ?? 30;
-  const apexWidth = options.apexWidth ?? pitch / 8;
-  const startOverrun = options.startOverrun ?? 0;
-  const endOverrun = options.endOverrun ?? 0;
-  const spineStartZ = -startOverrun;
-  const spineLength = length + startOverrun + endOverrun;
-  const rootWidth = apexWidth + 2 * depth * Math.tan((flankAngleDeg * Math.PI) / 180);
-  // Sink the root slightly under the surface so booleans against the core are watertight.
-  const rootInset = Math.min(0.2, depth * 0.25);
-
-  // Exact helix: a straight line in the (u, v) parameter space of a cylinder of
-  // radius `baseRadius`, where u is the angle and v the axial height. Advancing
-  // u by 2π advances v by one pitch, so the pcurve direction is (2π/pitch, 1).
-  // `BRepLib.BuildCurve3d` realises the 3D edge the pipe shell follows.
-  const helixOrigin = new gp_Pnt(0, 0, 0);
-  const helixAxisDir = new gp_Dir(0, 0, 1);
-  const helixRefDir = new gp_Dir(1, 0, 0);
-  const helixAxes = new gp_Ax3(helixOrigin, helixAxisDir, helixRefDir);
-  const cylinderSurface = new Geom_CylindricalSurface(helixAxes, baseRadius);
-  const pcurveStart = new gp_Pnt2d((2 * Math.PI * spineStartZ) / pitch, spineStartZ);
-  const pcurveDir = new gp_Dir2d((2 * Math.PI) / pitch, 1);
-  const pcurve = new Geom2d_Line(pcurveStart, pcurveDir);
-  // gp_Dir2d normalises its direction, so the edge parameter runs in (u, v) arc
-  // length: one unit of v costs `pcurveMagnitude` of parameter.
-  const pcurveMagnitude = Math.hypot((2 * Math.PI) / pitch, 1);
-  // Split the spine into one edge per helix turn. The pipe shell approximates
-  // one B-spline surface per spine edge; a single edge spanning ~20 turns
-  // exhausts the approximation budget and leaves localized folds in the thread
-  // flanks that render as cracks in the surface.
-  const turnCount = Math.max(1, Math.ceil(spineLength / pitch));
-  const spineWire = new BRepBuilderAPI_MakeWire();
-  const spineEdges: BRepBuilderAPI_MakeEdge[] = [];
-  for (let turn = 0; turn < turnCount; turn += 1) {
-    const segmentStart = (spineLength * turn) / turnCount;
-    const segmentEnd = (spineLength * (turn + 1)) / turnCount;
-    const spineEdge = new BRepBuilderAPI_MakeEdge(
-      pcurve,
-      cylinderSurface,
-      segmentStart * pcurveMagnitude,
-      segmentEnd * pcurveMagnitude,
-    );
-    BRepLib.BuildCurve3d(spineEdge.Edge());
-    spineWire.Add(spineEdge.Edge());
-    spineEdges.push(spineEdge);
-  }
-  helixOrigin.delete();
-  helixAxisDir.delete();
-  helixRefDir.delete();
-  helixAxes.delete();
-  pcurveStart.delete();
-  pcurveDir.delete();
-
-  // Trapezoid cross-section in the radial/Z plane at the helix start.
-  const profile = new BRepBuilderAPI_MakePolygon();
-  const startAngle = (2 * Math.PI * spineStartZ) / pitch;
-  const radialX = Math.cos(startAngle);
-  const radialY = Math.sin(startAngle);
-  const profilePoints: ReadonlyArray<readonly [number, number]> = [
-    [baseRadius - rootInset, -rootWidth / 2],
-    [baseRadius + depth, -apexWidth / 2],
-    [baseRadius + depth, apexWidth / 2],
-    [baseRadius - rootInset, rootWidth / 2],
-  ];
-  for (const [radius, z] of profilePoints) {
-    const point = new gp_Pnt(radius * radialX, radius * radialY, spineStartZ + z);
-    profile.Add(point);
-    point.delete();
-  }
-  profile.Close();
-
-  const pipe = new BRepOffsetAPI_MakePipeShell(spineWire.Wire());
-  pipe.SetMode(true); // Frenet trihedron follows the helix twist
-  pipe.Add(profile.Wire(), false, false);
-  pipe.Build();
-  if (!pipe.IsDone()) {
-    throw new Error('helicalRidge: thread sweep failed to build');
-  }
-
-  pipe.MakeSolid();
-  const ridge = pipe.Shape();
-  pipe.delete();
-  profile.delete();
-  spineWire.delete();
-  for (const spineEdge of spineEdges) {
-    spineEdge.delete();
-  }
-  pcurve.delete();
-  cylinderSurface.delete();
-
-  // Trim the over-generated helix flush with the z = [0, length] band.
-  return intersect(ridge, cylinder(baseRadius + depth + 1, length));
-}
 
 export type ThreadedRodOptions = {
   /** Nominal major (crest) diameter, e.g. 14 for M14. */
@@ -169,48 +61,177 @@ export type ThreadedRodWithExtendedCoreOptions = ThreadedRodOptions & {
   coreLength: number;
 };
 
-/**
- * ISO 60° threaded rod along +Z from the origin — BOSL2's `threaded_rod()`.
- * The same solid is the internal-thread mask: subtract it from a body to cut
- * a female thread (`threaded_rod(internal=true)`).
- */
-export function threadedRod(options: ThreadedRodOptions): TopoDS_Shape {
-  const clearance = options.clearance ?? 0;
-  // ISO 68-1 metric profile: H = 0.866 p, thread engagement depth 5/8 H.
-  const depth = 0.5413 * options.pitch;
-  const coreRadius = options.majorDiameter / 2 - depth + clearance;
-  return fuse(
-    cylinder(coreRadius, options.length),
-    helicalRidge({
-      baseRadius: coreRadius,
-      pitch: options.pitch,
-      length: options.length,
-      depth,
-      startOverrun: options.startOverrun,
-      endOverrun: options.endOverrun,
-    }),
-  );
-}
+export function createThreads(
+  oc: Pick<
+    typeof import('libcascade'),
+    | 'BRepBuilderAPI_MakeEdge'
+    | 'BRepBuilderAPI_MakeWire'
+    | 'BRepLib'
+    | 'BRepOffsetAPI_MakePipeShell'
+    | 'Geom2d_Line'
+    | 'Geom_CylindricalSurface'
+    | 'gp_Ax3'
+    | 'gp_Dir'
+    | 'gp_Dir2d'
+    | 'gp_Pnt'
+    | 'gp_Pnt2d'
+  > &
+    Parameters<typeof closedWire>[0] &
+    Parameters<typeof createTools>[0],
+) {
+  const {
+    BRepBuilderAPI_MakeEdge,
+    BRepBuilderAPI_MakeWire,
+    BRepLib,
+    BRepOffsetAPI_MakePipeShell,
+    Geom2d_Line,
+    Geom_CylindricalSurface,
+    gp_Ax3,
+    gp_Dir,
+    gp_Dir2d,
+    gp_Pnt,
+    gp_Pnt2d,
+  } = oc;
+  const { cylinder, fuse, intersect } = createTools(oc);
 
-/**
- * External threaded rod whose root cylinder continues beyond the visible
- * thread. This keeps collar/hex fuses from creating an internal disk at the
- * end of the threaded band while preserving the helical ridge run-out.
- */
-export function threadedRodWithExtendedCore(options: ThreadedRodWithExtendedCoreOptions): TopoDS_Shape {
-  const clearance = options.clearance ?? 0;
-  const depth = 0.5413 * options.pitch;
-  const coreRadius = options.majorDiameter / 2 - depth + clearance;
+  function helicalRidge(options: HelicalRidgeOptions): TopoDS_Shape {
+    const { baseRadius, pitch, length, depth } = options;
+    const flankAngleDeg = options.flankAngleDeg ?? 30;
+    const apexWidth = options.apexWidth ?? pitch / 8;
+    const startOverrun = options.startOverrun ?? 0;
+    const endOverrun = options.endOverrun ?? 0;
+    const spineStartZ = -startOverrun;
+    const spineLength = length + startOverrun + endOverrun;
+    const rootWidth = apexWidth + 2 * depth * Math.tan((flankAngleDeg * Math.PI) / 180);
+    // Sink the root slightly under the surface so booleans against the core are watertight.
+    const rootInset = Math.min(0.2, depth * 0.25);
 
-  return fuse(
-    cylinder(coreRadius, Math.max(options.length, options.coreLength)),
-    helicalRidge({
-      baseRadius: coreRadius,
-      pitch: options.pitch,
-      length: options.length,
-      depth,
-      startOverrun: options.startOverrun,
-      endOverrun: options.endOverrun,
-    }),
-  );
+    // Exact helix: a straight line in the (u, v) parameter space of a cylinder of
+    // radius `baseRadius`, where u is the angle and v the axial height. Advancing
+    // u by 2π advances v by one pitch, so the pcurve direction is (2π/pitch, 1).
+    // `BRepLib.BuildCurve3d` realises the 3D edge the pipe shell follows.
+    const helixOrigin = new gp_Pnt(0, 0, 0);
+    const helixAxisDir = new gp_Dir(0, 0, 1);
+    const helixRefDir = new gp_Dir(1, 0, 0);
+    const helixAxes = new gp_Ax3(helixOrigin, helixAxisDir, helixRefDir);
+    const cylinderSurface = new Geom_CylindricalSurface(helixAxes, baseRadius);
+    const pcurveStart = new gp_Pnt2d((2 * Math.PI * spineStartZ) / pitch, spineStartZ);
+    const pcurveDir = new gp_Dir2d((2 * Math.PI) / pitch, 1);
+    const pcurve = new Geom2d_Line(pcurveStart, pcurveDir);
+    // gp_Dir2d normalises its direction, so the edge parameter runs in (u, v) arc
+    // length: one unit of v costs `pcurveMagnitude` of parameter.
+    const pcurveMagnitude = Math.hypot((2 * Math.PI) / pitch, 1);
+    // Split the spine into one edge per helix turn. The pipe shell approximates
+    // one B-spline surface per spine edge; a single edge spanning ~20 turns
+    // exhausts the approximation budget and leaves localized folds in the thread
+    // flanks that render as cracks in the surface.
+    const turnCount = Math.max(1, Math.ceil(spineLength / pitch));
+    const spineWire = new BRepBuilderAPI_MakeWire();
+    const spineEdges: BRepBuilderAPI_MakeEdgeInstance[] = [];
+    for (let turn = 0; turn < turnCount; turn += 1) {
+      const segmentStart = (spineLength * turn) / turnCount;
+      const segmentEnd = (spineLength * (turn + 1)) / turnCount;
+      const spineEdge = new BRepBuilderAPI_MakeEdge(
+        pcurve,
+        cylinderSurface,
+        segmentStart * pcurveMagnitude,
+        segmentEnd * pcurveMagnitude,
+      );
+      BRepLib.BuildCurve3d(spineEdge.Edge());
+      spineWire.Add(spineEdge.Edge());
+      spineEdges.push(spineEdge);
+    }
+    helixOrigin.delete();
+    helixAxisDir.delete();
+    helixRefDir.delete();
+    helixAxes.delete();
+    pcurveStart.delete();
+    pcurveDir.delete();
+
+    // Trapezoid cross-section in the radial/Z plane at the helix start.
+    const vertices: [number, number, number][] = [];
+    const startAngle = (2 * Math.PI * spineStartZ) / pitch;
+    const radialX = Math.cos(startAngle);
+    const radialY = Math.sin(startAngle);
+    const profilePoints: ReadonlyArray<readonly [number, number]> = [
+      [baseRadius - rootInset, -rootWidth / 2],
+      [baseRadius + depth, -apexWidth / 2],
+      [baseRadius + depth, apexWidth / 2],
+      [baseRadius - rootInset, rootWidth / 2],
+    ];
+    for (const [radius, z] of profilePoints) {
+      vertices.push([radius * radialX, radius * radialY, spineStartZ + z]);
+    }
+    const profile = closedWire(oc, vertices);
+
+    const pipe = new BRepOffsetAPI_MakePipeShell(spineWire.Wire());
+    pipe.SetMode(true); // Frenet trihedron follows the helix twist
+    pipe.Add(profile, false, false);
+    pipe.Build();
+    if (!pipe.IsDone()) {
+      throw new Error('helicalRidge: thread sweep failed to build');
+    }
+
+    pipe.MakeSolid();
+    const ridge = pipe.Shape();
+    pipe.delete();
+    profile.delete();
+    spineWire.delete();
+    for (const spineEdge of spineEdges) {
+      spineEdge.delete();
+    }
+    pcurve.delete();
+    cylinderSurface.delete();
+
+    // Trim the over-generated helix flush with the z = [0, length] band.
+    return intersect(ridge, cylinder(baseRadius + depth + 1, length));
+  }
+
+  /**
+   * ISO 60° threaded rod along +Z from the origin — BOSL2's `threaded_rod()`.
+   * The same solid is the internal-thread mask: subtract it from a body to cut
+   * a female thread (`threaded_rod(internal=true)`).
+   */
+  function threadedRod(options: ThreadedRodOptions): TopoDS_Shape {
+    const clearance = options.clearance ?? 0;
+    // ISO 68-1 metric profile: H = 0.866 p, thread engagement depth 5/8 H.
+    const depth = 0.5413 * options.pitch;
+    const coreRadius = options.majorDiameter / 2 - depth + clearance;
+    return fuse(
+      cylinder(coreRadius, options.length),
+      helicalRidge({
+        baseRadius: coreRadius,
+        pitch: options.pitch,
+        length: options.length,
+        depth,
+        startOverrun: options.startOverrun,
+        endOverrun: options.endOverrun,
+      }),
+    );
+  }
+
+  /**
+   * External threaded rod whose root cylinder continues beyond the visible
+   * thread. This keeps collar/hex fuses from creating an internal disk at the
+   * end of the threaded band while preserving the helical ridge run-out.
+   */
+  function threadedRodWithExtendedCore(options: ThreadedRodWithExtendedCoreOptions): TopoDS_Shape {
+    const clearance = options.clearance ?? 0;
+    const depth = 0.5413 * options.pitch;
+    const coreRadius = options.majorDiameter / 2 - depth + clearance;
+
+    return fuse(
+      cylinder(coreRadius, Math.max(options.length, options.coreLength)),
+      helicalRidge({
+        baseRadius: coreRadius,
+        pitch: options.pitch,
+        length: options.length,
+        depth,
+        startOverrun: options.startOverrun,
+        endOverrun: options.endOverrun,
+      }),
+    );
+  }
+
+  return { helicalRidge, threadedRod, threadedRodWithExtendedCore };
 }

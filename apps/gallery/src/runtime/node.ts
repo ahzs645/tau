@@ -36,5 +36,15 @@ export const createNodeGallerySession = async (
   const runtime = await loadRuntime(input.kernel);
   const client = await createNodeClient({ runtime });
   client.setTranscodeTimeout(0);
-  return createGallerySessionWithClient(client, input, options);
+  if (!input.constructionEntry) {
+    return createGallerySessionWithClient(client, input, options);
+  }
+  try {
+    const compiler = await createNodeClient({ runtime: await loadRuntime('openscad') });
+    compiler.setTranscodeTimeout(0);
+    return await createGallerySessionWithClient(client, input, { ...options, compiler });
+  } catch (error) {
+    await client.shutdown();
+    throw error;
+  }
 };

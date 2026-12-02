@@ -22,6 +22,7 @@ connector_tolerance = 0.3;
 connector_gap = 2;
 
 // Total dimensions of a single tile
+/* [Hidden] */
 total_width = card_width + 2 * card_clearance;
 total_height = card_height + 2 * card_clearance;
 total_depth = base_height + wall_height;

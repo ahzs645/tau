@@ -34,6 +34,7 @@ export const ProjectPage = ({
     project.variants.find((item) => item.id === project.defaultVariantId) ??
     project.variants[0];
   const variantId = variant?.id ?? 'static';
+  const parameterKey = variant?.parameterGroup ?? variantId;
   const identity = `${project.id}:${variantId}`;
   const parameters = useMemo(
     () =>
@@ -46,7 +47,7 @@ export const ProjectPage = ({
   );
   const rememberedParameters = useRef(new Map<string, Record<string, unknown>>());
   const [uploadsByVariant, setUploadsByVariant] = useState<Readonly<Record<string, UploadedAssets>>>({});
-  const uploads = uploadsByVariant[variantId] ?? noUploads;
+  const uploads = uploadsByVariant[parameterKey] ?? noUploads;
   const [mobilePane, setMobilePane] = useState<'3d' | 'parameters'>('3d');
   const [retry, setRetry] = useState(0);
   const [operationError, setOperationError] = useState<string>();
@@ -95,7 +96,7 @@ export const ProjectPage = ({
 
   const replaceParameters = useCallback(
     (next: Record<string, unknown>) => {
-      rememberedParameters.current.set(variantId, next);
+      rememberedParameters.current.set(parameterKey, next);
       const url = modelUrl(project.id, {
         base: new URL(globalThis.location.href),
         variantId: variantId !== project.defaultVariantId && variantId !== 'static' ? variantId : undefined,
@@ -103,7 +104,7 @@ export const ProjectPage = ({
       });
       navigate(url, true);
     },
-    [project, variantId],
+    [project, variantId, parameterKey],
   );
 
   const changeParameters = useCallback(
@@ -130,9 +131,10 @@ export const ProjectPage = ({
 
   const switchVariant = useCallback(
     (nextVariant: GalleryVariantId) => {
-      rememberedParameters.current.set(variantId, parameters);
+      rememberedParameters.current.set(parameterKey, parameters);
+      const nextKey = project.variants.find((item) => item.id === nextVariant)?.parameterGroup ?? nextVariant;
       const next =
-        rememberedParameters.current.get(nextVariant) ??
+        rememberedParameters.current.get(nextKey) ??
         (nextVariant === project.defaultVariantId ? project.initialParameters : emptyParameters);
       navigate(
         modelUrl(project.id, {
@@ -143,28 +145,28 @@ export const ProjectPage = ({
       );
       setOperationError(undefined);
     },
-    [project, variantId, parameters],
+    [project, parameterKey, parameters],
   );
 
   const upload = useCallback(
     (slot: GalleryUpload, asset: UploadedAsset) => {
       setUploadsByVariant((previous) => ({
         ...previous,
-        [variantId]: { ...previous[variantId], [slot.filePath]: asset },
+        [parameterKey]: { ...previous[parameterKey], [slot.filePath]: asset },
       }));
       if (slot.parameter) {
         replaceParameters({ ...parameters, [slot.parameter]: slot.filePath });
       }
     },
-    [variantId, parameters, replaceParameters],
+    [parameterKey, parameters, replaceParameters],
   );
   const resetUpload = useCallback(
     (slot: GalleryUpload) => {
       setUploadsByVariant((previous) => {
         const next = Object.fromEntries(
-          Object.entries(previous[variantId] ?? noUploads).filter(([path]) => path !== slot.filePath),
+          Object.entries(previous[parameterKey] ?? noUploads).filter(([path]) => path !== slot.filePath),
         );
-        return { ...previous, [variantId]: next };
+        return { ...previous, [parameterKey]: next };
       });
       if (slot.parameter) {
         const next = new Map(Object.entries(parameters));
@@ -178,7 +180,7 @@ export const ProjectPage = ({
         replaceParameters(Object.fromEntries(next));
       }
     },
-    [variantId, parameters, project, model.parameterDescription?.defaultParameters, replaceParameters],
+    [parameterKey, parameters, project, model.parameterDescription?.defaultParameters, replaceParameters],
   );
 
   const exportModel = useCallback(async () => {

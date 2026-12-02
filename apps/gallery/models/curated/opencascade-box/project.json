@@ -15,5 +15,20 @@
     "height": 20,
     "fillet": 3,
     "profile": "soft"
-  }
+  },
+  "variants": [
+    {
+      "id": "opencascade",
+      "entry": "main.ts",
+      "parameterGroup": "brep"
+    },
+    {
+      "id": "replicad",
+      "entry": "main.replicad.ts",
+      "parameterGroup": "brep"
+    }
+  ],
+  "libraries": [
+    "GalleryBRep"
+  ]
 }

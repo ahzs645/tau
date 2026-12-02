@@ -5,7 +5,7 @@ import type { Artifact, KernelIssue } from '@taucad/runtime/types';
 /** Explicit engine selection. Preserved OpenSCAD sources use the original classic engine. */
 export type GalleryKernel = 'openscad' | 'openrscad' | 'opencascade' | 'replicad';
 
-export type GalleryExportFormat = 'glb' | 'stl' | '3mf' | 'obj' | 'step';
+export type GalleryExportFormat = 'glb' | 'stl' | '3mf' | 'obj' | 'step' | 'svg' | 'dxf';
 
 export type GalleryRenderOptions = Readonly<{
   tessellation?:
@@ -20,6 +20,7 @@ export type GalleryRenderOptions = Readonly<{
 export type GallerySessionInput = Readonly<{
   kernel: GalleryKernel;
   entryPath: string;
+  constructionEntry?: string;
   files: Readonly<Record<string, string | Uint8Array<ArrayBuffer>>>;
   parameters?: Readonly<Record<string, unknown>>;
   renderOptions?: GalleryRenderOptions;

@@ -7,7 +7,13 @@
   "targets": {
     "build": {
       "dependsOn": ["^copy-assets"],
-      "inputs": ["production", "^production", { "env": "VITE_COMMIT_SHA" }],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/apps/gallery/models/**/*",
+        { "env": "VITE_COMMIT_SHA" },
+        { "env": "VITE_GALLERY_CODE_MODE" }
+      ],
       "outputs": ["{projectRoot}/dist"]
     },
     "dev": {

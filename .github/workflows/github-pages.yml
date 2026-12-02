@@ -39,6 +39,7 @@ jobs:
         run: pnpm nx run-many -p gallery -t typecheck,test --parallel=1
       - name: Build gallery
         env:
+          VITE_GALLERY_CODE_MODE: ${{ vars.VITE_GALLERY_CODE_MODE }}
           VITE_COMMIT_SHA: ${{ github.sha }}
           NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm nx run gallery:build

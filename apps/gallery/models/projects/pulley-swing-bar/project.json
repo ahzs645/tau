@@ -6,5 +6,20 @@
   "category": "Mechanical",
   "tags": ["pulley", "slider-crank", "linkage"],
   "sourceUrl": "https://github.com/ahzs645/tau/tree/main/apps/gallery/models/projects/pulley-swing-bar",
-  "image": "poster.webp"
+  "image": "poster.webp",
+  "variants": [
+    {
+      "id": "opencascade",
+      "entry": "main.occt.ts",
+      "parameterGroup": "brep"
+    },
+    {
+      "id": "replicad",
+      "entry": "main.replicad.ts",
+      "parameterGroup": "brep"
+    }
+  ],
+  "libraries": [
+    "GalleryBRep"
+  ]
 }

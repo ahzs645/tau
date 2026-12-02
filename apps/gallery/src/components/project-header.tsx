@@ -87,7 +87,7 @@ export const ProjectHeader = memo(
     );
     const compact = useSyncExternalStore(subscribeToLayout, isCompact, () => false);
     const exportControls = (
-      <div className='flex items-center gap-2'>
+      <div className='grid w-full grid-cols-2 items-center gap-2 xl:w-58'>
         <label className='sr-only' htmlFor='gallery-export-format'>
           Export format
         </label>
@@ -95,7 +95,7 @@ export const ProjectHeader = memo(
           id='gallery-export-format'
           value={selectedFormat ?? ''}
           onChange={changeFormat}
-          className='gallery-select grow font-mono'
+          className='gallery-select h-11 w-full px-2 xl:h-8 xl:min-h-8 xl:text-xs'
           disabled={formats.length === 0 || isBusy || isExporting}
         >
           {formats.length > 0 ? (
@@ -108,7 +108,11 @@ export const ProjectHeader = memo(
             <option value=''>Format</option>
           )}
         </select>
-        <Button size='touch' onClick={onExport} disabled={!isReady || isExporting || !selectedFormat}>
+        <Button
+          size={compact ? 'touch' : 'sm'}
+          onClick={onExport}
+          disabled={!isReady || isExporting || !selectedFormat}
+        >
           <Download aria-hidden />
           {isExporting ? 'Exporting…' : 'Export'}
         </Button>
@@ -137,7 +141,9 @@ export const ProjectHeader = memo(
         </div>
         <div className='flex max-w-full flex-wrap items-center gap-2'>
           <ThemeToggle />
-          <SourceDialog project={project} entry={variant?.entry} currentFiles={files} />
+          {import.meta.env['VITE_GALLERY_CODE_MODE'] === 'true' ? (
+            <SourceDialog project={project} entry={variant?.entry} currentFiles={files} />
+          ) : null}
           {compact ? null : <ShareDialog title={project.title} url={shareUrl} hasUploads={hasUploads} />}
         </div>
         <div className='flex max-w-full flex-wrap items-center gap-2'>
@@ -149,6 +155,7 @@ export const ProjectHeader = memo(
                   data-variant={item.id}
                   variant={item.id === variantId ? 'secondary' : 'ghost'}
                   size='sm'
+                  className={item.id === variantId ? undefined : 'border border-transparent'}
                   aria-pressed={item.id === variantId}
                   onClick={switchVariant}
                 >

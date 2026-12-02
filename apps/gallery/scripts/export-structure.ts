@@ -19,6 +19,49 @@ const parseXml = (bytes: Uint8Array<ArrayBuffer>, onTag: (tag: SaxesTagPlain) =>
   parser.write(decoder.decode(bytes)).close();
 };
 
+export const validateDrawingStructure = (
+  format: 'svg' | 'dxf',
+  bytes: Uint8Array<ArrayBuffer>,
+): Record<string, number> => {
+  if (format === 'svg') {
+    let root: string | undefined;
+    let paths = 0;
+    parseXml(bytes, (tag) => {
+      root ??= localName(tag.name);
+      if (localName(tag.name) === 'path' && tag.attributes['d']?.trim()) {
+        paths += 1;
+      }
+    });
+    assert.equal(root, 'svg');
+    assert.ok(paths > 0, 'SVG contains no paths');
+    return { paths };
+  }
+  const lines = decoder
+    .decode(bytes)
+    .trim()
+    .split(/\r?\n/u)
+    .map((line) => line.trim());
+  assert.equal(lines.length % 2, 0, 'Incomplete DXF group code');
+  assert.deepEqual(lines.slice(-2), ['0', 'EOF']);
+  let inEntities = false;
+  let count = 0;
+  for (let i = 0; i < lines.length; i += 2) {
+    const code = lines[i];
+    const value = lines[i + 1];
+    if (code === '2' && value === 'ENTITIES') {
+      inEntities = true;
+    }
+    if (code === '0' && value === 'ENDSEC') {
+      inEntities = false;
+    }
+    if (inEntities && code === '0' && ['LINE', 'LWPOLYLINE', 'POLYLINE', 'CIRCLE', 'ARC'].includes(value ?? '')) {
+      count += 1;
+    }
+  }
+  assert.ok(count > 0, 'DXF contains no cutting entities');
+  return { entities: count };
+};
+
 type ObjectReference = { readonly objectId: number; readonly path?: string };
 type ModelObject = { hasMesh: boolean; references: ObjectReference[] };
 type ModelStructure = {

@@ -61,20 +61,22 @@ const withSignal = async <T>(operation: Promise<T>, signal: AbortSignal): Promis
 export const createGallerySessionWithClient = async (
   client: RuntimeClient,
   input: GallerySessionInput,
-  options: GallerySessionOptions = {},
+  options: GallerySessionOptions & { compiler?: RuntimeClient } = {},
 ): Promise<GallerySession> => {
+  const { compiler } = options;
   const sessionLifetime = new AbortController();
   let document: RuntimeDocument | undefined;
   let view: ViewSubscription | undefined;
   let activeRender: AbortController | undefined;
   let latestRender: Promise<GalleryRenderResult> | undefined;
-  let shutdown: Promise<void> | undefined;
+  let shutdown: Promise<unknown> | undefined;
   let abortDisposal: Promise<void> | undefined;
   let unsubscribeProgress: (() => void) | undefined;
 
   const dispose = async (): Promise<void> => {
     if (shutdown) {
-      return shutdown;
+      await shutdown;
+      return;
     }
     options.signal?.removeEventListener('abort', onLifetimeAbort);
     sessionLifetime.abort(aborted('The gallery session was closed.'));
@@ -82,8 +84,8 @@ export const createGallerySessionWithClient = async (
     unsubscribeProgress?.();
     view?.close();
     document?.close();
-    shutdown = client.shutdown();
-    return shutdown;
+    shutdown = Promise.all([client.shutdown(), compiler?.shutdown()]);
+    await shutdown;
   };
   const disposeAfterAbort = async (): Promise<void> => {
     try {
@@ -110,7 +112,34 @@ export const createGallerySessionWithClient = async (
     }
     const source = { files, entry: input.entryPath };
     options.onProgress?.({ phase: 'describing' });
-    const description = await client.describe({ source, signal: sessionLifetime.signal });
+    const constructionSource = { files, entry: input.constructionEntry ?? input.entryPath };
+    const description = await (compiler ?? client).describe({
+      source: constructionSource,
+      signal: sessionLifetime.signal,
+    });
+    // Each compilation owns a parameter snapshot. A superseded slider update cannot
+    // change the source revision of another render or export.
+    const compileFile = async (
+      format: 'csg' | 'dxf' | 'svg',
+      parameters: Readonly<Record<string, unknown>>,
+      signal: AbortSignal,
+    ) => {
+      if (!compiler) {
+        throw new Error('Missing OpenSCAD construction compiler.');
+      }
+      const job = compiler.open({ source: constructionSource, parameters, signal, watch: false });
+      try {
+        const exported = await job.export(format, { signal });
+        signal.throwIfAborted();
+        if (!exported.success) {
+          throw runtimeError('Could not compile ' + format, exported.issues);
+        }
+        assertNoErrorIssues('Could not compile ' + format, exported.issues);
+        return exported.files[0];
+      } finally {
+        job.close();
+      }
+    };
     if (!description.success) {
       throw runtimeError('Could not read model parameters', description.issues);
     }
@@ -126,7 +155,12 @@ export const createGallerySessionWithClient = async (
     });
     let currentParameters = resolveGalleryParameters(defaultParameters, input.parameters ?? {});
     admitParameterValues(parameterManifest, currentParameters);
-    const model = client.open({ source, parameters: currentParameters, watch: false, signal: sessionLifetime.signal });
+    const model = client.open({
+      source,
+      parameters: compiler ? {} : currentParameters,
+      watch: false,
+      signal: sessionLifetime.signal,
+    });
     document = model;
     if (options.onProgress) {
       unsubscribeProgress = model.on('progress', options.onProgress);
@@ -151,8 +185,16 @@ export const createGallerySessionWithClient = async (
       const run = async (): Promise<GalleryRenderResult> => {
         signal.throwIfAborted();
         admitParameterValues(parameterManifest, effectiveParameters);
+        let kernelParameters = effectiveParameters;
+        if (compiler) {
+          const plan = await compileFile('csg', effectiveParameters, signal);
+          kernelParameters = { construction: new TextDecoder().decode(plan.bytes) };
+        }
+        signal.throwIfAborted();
         const outcome = await withSignal(
-          parameters === undefined ? model.evaluation({ signal }) : model.update({ parameters: effectiveParameters }),
+          parameters === undefined && !compiler
+            ? model.evaluation({ signal })
+            : model.update({ parameters: kernelParameters }),
           signal,
         );
         signal.throwIfAborted();
@@ -196,10 +238,17 @@ export const createGallerySessionWithClient = async (
           parameterManifest,
           defaultParameters: copyParameters(defaultParameters),
           parameters: effectiveParameters,
-          formats: exportFormats.filter((format) => {
-            const route = client.bestRouteFor(format, { kernelId: description.kernelId });
-            return route !== undefined && evaluation.exports.some(({ extension }) => extension === route.sourceFormat);
-          }),
+          formats:
+            compiler && rendering.artifact.mimeType === 'image/svg+xml'
+              ? ['svg', 'dxf', 'step']
+              : exportFormats.filter((format) => {
+                  const route = client.bestRouteFor(format, {
+                    kernelId: compiler ? input.kernel : description.kernelId,
+                  });
+                  return (
+                    route !== undefined && evaluation.exports.some(({ extension }) => extension === route.sourceFormat)
+                  );
+                }),
           issues: [...description.issues, ...evaluation.issues, ...rendering.issues],
         };
       };
@@ -233,6 +282,9 @@ export const createGallerySessionWithClient = async (
         const result = await waitForCurrentRender(signal);
         if (!result.formats.includes(format)) {
           throw new Error(`This model cannot be exported as ${format.toUpperCase()}.`);
+        }
+        if (compiler && (format === 'svg' || format === 'dxf')) {
+          return [await compileFile(format, result.parameters, signal)];
         }
         const exported = await model.export(format, { signal });
         signal.throwIfAborted();

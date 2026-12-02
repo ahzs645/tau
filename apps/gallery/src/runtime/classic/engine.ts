@@ -7,7 +7,7 @@ import { classicFontConfiguration } from '#runtime/classic/fonts.js';
 import { classicParameterArguments } from '#runtime/classic/parameters.js';
 import type { ClassicSources } from '#runtime/classic/sources.js';
 
-export type ClassicNativeFormat = 'off' | 'stl' | 'param';
+export type ClassicNativeFormat = 'off' | 'stl' | 'param' | 'csg' | 'svg' | 'dxf';
 export type ClassicNativeOutput = Readonly<{
   bytes: Uint8Array<ArrayBuffer>;
   /** Paired native ASCII STL retains coordinates that the pinned OFF writer rounds to six significant digits. */

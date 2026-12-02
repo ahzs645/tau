@@ -7,5 +7,19 @@
   "created": "2024-01-01",
   "author": "OpenSCAD Playground",
   "image": "poster.jpg",
-  "runtimeKernel": "openscad"
+  "runtimeKernel": "openscad",
+  "variants": [
+    {
+      "id": "openscad",
+      "entry": "main.scad",
+      "runtimeKernel": "openscad"
+    },
+    {
+      "id": "replicad",
+      "entry": "main.replicad.ts"
+    }
+  ],
+  "libraries": [
+    "GalleryBRep"
+  ]
 }

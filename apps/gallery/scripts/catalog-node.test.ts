@@ -38,7 +38,7 @@ describe('gallery migration inventory', () => {
     ]);
     expect(catalogue.find(({ project }) => project.id === 'wham')?.project.hidden).toBe(true);
     expect(catalogue.filter(({ project }) => !project.hidden).flatMap(({ project }) => project.variants)).toHaveLength(
-      31,
+      45,
     );
   });
 
@@ -46,7 +46,7 @@ describe('gallery migration inventory', () => {
     const catalogue = await readNodeCatalog();
     const originals = [
       ['tray-scad', 'Untitled-1.scad', '04bcafc8c022cf440adf23e28c6a51dc669d03c7'],
-      ['saboteur-card-holder', 'grid.scad', '7cf96da1bb22bce76a8d5259bc042dfcefc350f9'],
+      ['saboteur-card-holder', 'original/grid.scad', '7cf96da1bb22bce76a8d5259bc042dfcefc350f9'],
       ['wham', 'Untitled-1.scad', '4a9294e9f13099fd8fd07fd75755b1517f28159a'],
     ] as const;
     const gitBlobHash = (bytes: Uint8Array<ArrayBuffer>): string =>

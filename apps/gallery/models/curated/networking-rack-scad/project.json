@@ -19,5 +19,19 @@
     "vent_hole_size": 3,
     "vent_spacing": 8
   },
-  "runtimeKernel": "openscad"
+  "runtimeKernel": "openscad",
+  "variants": [
+    {
+      "id": "openscad",
+      "entry": "main.scad",
+      "runtimeKernel": "openscad"
+    },
+    {
+      "id": "replicad",
+      "entry": "main.replicad.ts"
+    }
+  ],
+  "libraries": [
+    "GalleryBRep"
+  ]
 }

@@ -7,6 +7,7 @@ import {
   gltfExportConventionSchema,
 } from '@taucad/runtime/kernel';
 import type { KernelIssue, KernelServices } from '@taucad/runtime/kernel';
+import { compileKeyguardConstruction } from '#runtime/classic/keyguard-construction.js';
 import { describeClassicSources } from '#runtime/classic/describe.js';
 import { runClassicOpenScad } from '#runtime/classic/engine.js';
 import { loadClassicFonts } from '#runtime/classic/fonts.js';
@@ -74,7 +75,7 @@ export const classicOpenScad = defineKernel({
   id: 'openscad',
   extensions: ['scad'],
   name: 'ClassicOpenScadGalleryKernel',
-  version: '1.2.0+gallery.6',
+  version: '1.2.0+gallery.7',
   evaluateOptionsSchema: z.object({}),
   views: {
     model: {
@@ -85,6 +86,9 @@ export const classicOpenScad = defineKernel({
     },
   },
   exports: {
+    csg: { title: 'Resolved construction', mimeType: 'text/plain', extension: 'csg' },
+    svg: { title: 'SVG drawing', mimeType: 'image/svg+xml', extension: 'svg' },
+    dxf: { title: 'DXF drawing', mimeType: 'application/dxf', extension: 'dxf' },
     glb: {
       title: 'glTF binary',
       mimeType: 'model/gltf-binary',
@@ -139,6 +143,23 @@ export const classicOpenScad = defineKernel({
   },
   async export(input, services, context) {
     const { handle, exportId, options } = input;
+    if (exportId === 'csg' || exportId === 'svg' || exportId === 'dxf') {
+      const request = {
+        sources: handle.sources,
+        parameters: handle.parameters,
+        fonts: context.fonts,
+        signal: services.signal,
+        logger: services.logger,
+      };
+      if (exportId === 'csg') {
+        const plan = await compileKeyguardConstruction(request);
+        return {
+          files: [{ name: 'model.csg', mimeType: 'text/plain', bytes: new TextEncoder().encode(plan) }] as const,
+        };
+      }
+      const output = await runClassicOpenScad({ ...request, format: exportId });
+      return { files: [createExportFile(exportId, 'drawing', output.bytes)] as const, issues: output.issues };
+    }
     if (exportId === 'glb') {
       const result = await meshAt(handle, input.options.tessellation, { services, context });
       const bytes = classicMeshToGlb(result.mesh, {

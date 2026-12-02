@@ -22,5 +22,16 @@
     "slot_side_margin": 6,
     "show_side_hooks": true
   },
-  "runtimeKernel": "openscad"
+  "runtimeKernel": "openscad",
+  "variants": [
+    {
+      "id": "openscad",
+      "entry": "main.scad",
+      "runtimeKernel": "openscad"
+    },
+    {
+      "id": "replicad",
+      "entry": "main.replicad.ts"
+    }
+  ]
 }

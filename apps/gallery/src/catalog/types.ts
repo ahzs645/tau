@@ -3,7 +3,7 @@ export type GalleryKernel = 'openscad' | 'openrscad' | 'opencascade' | 'replicad
 
 export type GalleryVariantId = 'openscad' | 'opencascade' | 'replicad';
 
-export type GalleryExportFormat = 'glb' | 'stl' | '3mf' | 'obj' | 'step';
+export type GalleryExportFormat = 'glb' | 'stl' | '3mf' | 'obj' | 'step' | 'svg' | 'dxf';
 
 export type GalleryFiles = Record<string, Uint8Array<ArrayBuffer>>;
 
@@ -16,7 +16,10 @@ export type GalleryVariant = {
   readonly id: GalleryVariantId;
   readonly label: string;
   readonly shortLabel: string;
+  /** Variants sharing a parameter contract can carry edits and source uploads between kernels. */
+  readonly parameterGroup?: string;
   readonly entry: string;
+  readonly constructionEntry?: string;
   readonly kernel: GalleryKernel;
   readonly language: 'scad' | 'typescript' | 'javascript';
   readonly exportFormats: readonly GalleryExportFormat[];

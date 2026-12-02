@@ -44,11 +44,23 @@
       "id": "opencascade",
       "entry": "main.occt.ts",
       "renderTimeout": 900000,
-      "notes": "Stamp plate and SVG artwork only; the handle and template knub are available in the OpenSCAD variant."
+      "notes": "Stamp plate and SVG artwork only; the handle and template knub are available in the OpenSCAD variant.",
+      "parameterGroup": "brep"
+    },
+    {
+      "renderTimeout": 900000,
+      "notes": "Stamp plate and SVG artwork only; the handle and template knub are available in the OpenSCAD variant.",
+      "id": "replicad",
+      "entry": "main.replicad.ts",
+      "parameterGroup": "brep"
     }
   ],
   "parityExclusions": {
-    "opencascade": "The original OCCT variant intentionally models the stamp plate and SVG strokes only; it excludes the SCAD knub/handle STL templates and uses a corrected artwork scale. See main.occt.ts source documentation."
+    "opencascade": "The original OCCT variant intentionally models the stamp plate and SVG strokes only; it excludes the SCAD knub/handle STL templates and uses a corrected artwork scale. See main.occt.ts source documentation.",
+    "replicad": "The shared BRep model intentionally models the stamp plate and SVG strokes only; it excludes the SCAD knub/handle STL templates and uses a corrected artwork scale. See main.occt.ts source documentation."
   },
-  "runtimeKernel": "openscad"
+  "runtimeKernel": "openscad",
+  "libraries": [
+    "GalleryBRep"
+  ]
 }

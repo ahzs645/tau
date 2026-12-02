@@ -19,6 +19,14 @@ to the optional private Tau Brain checkout, which this fork does not have. This
 file is the fork's application charter and deployment runbook; no build requires
 that private checkout or replaces those symlinks.
 
+## Gallery code mode
+
+The model toolbar hides the Source dialog by default. Set `VITE_GALLERY_CODE_MODE=true`
+before starting the gallery dev server or building the static site to enable the
+source viewer and project ZIP download. For GitHub Pages, set the repository
+Actions variable with the same name and rebuild. This flag controls the interface.
+The browser still fetches the model files it needs to render geometry.
+
 ## History and rollback
 
 The integration preserves both Git parents. It incorporates upstream main at

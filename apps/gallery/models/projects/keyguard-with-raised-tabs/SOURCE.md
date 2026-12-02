@@ -31,3 +31,11 @@ The preserved `presets.json` SHA-256 is `b16190beac9314e58753b3a740539c2dbd837a1
 The migrated public session successfully renders and exports this exact preset: two mirrored tab owners, 264 triangles in total, with aggregate Z-up dimensions of approximately 13.8495 × 100 × 3.998 mm. This is a current native observation. Preservation follows from the byte-identical preset and the unchanged original dimension/tab branches; no separate original-engine render is claimed for this preset. Both source corrections are unreachable because it selects `generate="keyguard"` and `include_screenshot="no"`.
 
 All saved values remain unchanged, and the matrix requires this preset to render and export successfully. Users who want a complete keyguard need to supply the actual case-opening dimensions. The migration does not invent those measurements or reject the existing tab-only output.
+
+## Replicad construction and manufacturing outputs
+
+The OpenSCAD file and its companion files define the dimensions, device tables and presets for both engines. On each Replicad edit, the pinned OpenSCAD compiler resolves the selected parameters into construction operations. The Replicad entry builds those operations as OpenCASCADE solids or planar profiles. Text and imported SVG artwork use the original compiler's outlines. The STEP export comes from the Replicad geometry.
+
+In laser-cut mode, choose **First layer for SVG/DXF file** for a flat drawing. Replicad displays the drawing and can export it as planar STEP. SVG and DXF downloads use the original millimetre-scale drawing exporter with the same parameters.
+
+From the repository root, run `node --import tsx apps/gallery/scripts/verify-keyguard-replicad.ts` to compare the public presets and feature cases against the original engine. Use `--list` to list cases, `--case=four-rows` for a single edit, or `--output=<directory>` to inspect both meshes and the STEP geometry. The two laser outline cases also compare the number of closed contours.

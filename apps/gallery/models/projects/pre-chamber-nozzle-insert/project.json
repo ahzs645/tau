@@ -35,11 +35,24 @@
     },
     {
       "id": "opencascade",
-      "entry": "main.occt.ts"
+      "entry": "main.occt.ts",
+      "parameterGroup": "brep"
+    },
+    {
+      "id": "replicad",
+      "entry": "main.replicad.ts",
+      "parameterGroup": "brep",
+      "renderTimeout": 120000,
+      "previewNativeEdges": false,
+      "previewTessellation": {
+        "linearTolerance": 0.02,
+        "angularTolerance": 8
+      }
     }
   ],
   "libraries": [
-    "BOSL2"
+    "BOSL2",
+    "GalleryBRep"
   ],
   "staticPreviewCoordinateSystem": "z-up"
 }

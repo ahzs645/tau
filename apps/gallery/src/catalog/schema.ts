@@ -10,7 +10,7 @@ import type {
 
 const variantIdSchema = z.enum(['openscad', 'opencascade', 'replicad']);
 const runtimeKernelSchema = z.enum(['openscad', 'openrscad', 'opencascade', 'replicad']);
-const exportFormatSchema = z.enum(['glb', 'stl', '3mf', 'obj', 'step']);
+const exportFormatSchema = z.enum(['glb', 'stl', '3mf', 'obj', 'step', 'svg', 'dxf']);
 const parameterRecordSchema = z.record(z.string(), z.unknown());
 const relativePathSchema = z
   .string()
@@ -35,10 +35,12 @@ const previewSchema = {
 };
 const variantSchema = z.object({
   id: variantIdSchema,
+  constructionEntry: relativePathSchema.optional(),
   entry: relativePathSchema,
   runtimeKernel: runtimeKernelSchema.optional(),
   label: z.string().min(1).optional(),
   shortLabel: z.string().min(1).optional(),
+  parameterGroup: z.string().min(1).optional(),
   language: z.string().optional(),
   exportFormats: z.array(exportFormatSchema).optional(),
   notes: z.string().optional(),
@@ -64,7 +66,7 @@ const metadataSchema = z.looseObject({
   sourceUrl: z.url().optional(),
   license: z.string().optional(),
   hidden: z.boolean().optional(),
-  libraries: z.array(z.literal('BOSL2')).optional(),
+  libraries: z.array(z.enum(['BOSL2', 'GalleryBRep'])).optional(),
   previewGlb: relativePathSchema.optional(),
   staticPreview: z.object({ glb: relativePathSchema }).optional(),
   staticPreviewCoordinateSystem: z.enum(['y-up', 'z-up']).optional(),
@@ -240,6 +242,12 @@ export const parseProjectDefinition = (input: ProjectDefinitionInput): GalleryPr
           }
           variantIds.add(variant.id);
           requireFile(variant.entry);
+          if (variant.constructionEntry) {
+            requireFile(variant.constructionEntry);
+            if (variant.id !== 'replicad' || !variant.constructionEntry.endsWith('.scad')) {
+              throw new Error('A shared OpenSCAD construction source requires a Replicad variant and a .scad entry.');
+            }
+          }
           const isDefault = variant.id === defaultVariantId;
           const preview = isDefault ? { ...metadata, ...variant } : variant;
           const options = renderOptions(preview);
@@ -252,6 +260,7 @@ export const parseProjectDefinition = (input: ProjectDefinitionInput): GalleryPr
             label: variant.label ?? labels[variant.id],
             shortLabel: variant.shortLabel ?? shortLabels[variant.id],
             entry: variant.entry,
+            ...(variant.constructionEntry ? { constructionEntry: variant.constructionEntry } : {}),
             kernel: variant.runtimeKernel ?? (isDefault ? metadata.runtimeKernel : undefined) ?? kernels[variant.id],
             language: variant.entry.endsWith('.scad')
               ? 'scad'
@@ -262,9 +271,11 @@ export const parseProjectDefinition = (input: ProjectDefinitionInput): GalleryPr
             ...(preview.renderTimeout ? { renderTimeout: preview.renderTimeout } : {}),
             ...(preview.showPreviewLines === undefined ? {} : { showPreviewLines: preview.showPreviewLines }),
             ...(options ? { renderOptions: options } : {}),
+            ...(variant.parameterGroup ? { parameterGroup: variant.parameterGroup } : {}),
             ...(variant.notes ? { notes: variant.notes } : {}),
           };
         });
+  const defaultGroup = variants.find((variant) => variant.id === defaultVariantId)?.parameterGroup;
   const defaultIds: GalleryVariantId[] = defaultVariantId === 'static' ? [] : [defaultVariantId];
   return {
     id: input.id,
@@ -275,7 +286,13 @@ export const parseProjectDefinition = (input: ProjectDefinitionInput): GalleryPr
     defaultVariantId,
     variants,
     initialParameters: metadata.initialParameters ?? {},
-    presets: presetsFor(input.presets, input.id, defaultIds),
+    presets: presetsFor(
+      input.presets,
+      input.id,
+      defaultGroup
+        ? variants.filter((variant) => variant.parameterGroup === defaultGroup).map((variant) => variant.id)
+        : defaultIds,
+    ),
     uploads: (metadata.uploads ?? []).map(({ fileName, ...upload }) => ({
       id: fileName,
       filePath: fileName,
@@ -296,4 +313,4 @@ export const isModelInput = (path: string): boolean =>
 
 /** Libraries are explicit model dependencies, not implicit global kernel state. */
 export const readDeclaredLibraries = (metadata: unknown): readonly string[] =>
-  z.object({ libraries: z.array(z.literal('BOSL2')).optional() }).parse(metadata).libraries ?? [];
+  z.object({ libraries: z.array(z.enum(['BOSL2', 'GalleryBRep'])).optional() }).parse(metadata).libraries ?? [];

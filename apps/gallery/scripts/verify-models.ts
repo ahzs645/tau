@@ -314,7 +314,7 @@ const verifyScenario = async (input: {
     exports = await verifyGalleryExports({
       session,
       geometry,
-      formats: allExports ? variant.exportFormats : ['glb'],
+      formats: allExports ? variant.exportFormats.filter((format) => format !== 'svg' && format !== 'dxf') : ['glb'],
       onStart(format) {
         reportOperation(`export:${format}`, scenario.name);
       },
@@ -385,6 +385,7 @@ const verifyVariant = async (entry: NodeCatalogEntry, variant: GalleryVariant): 
   const session = await createNodeGallerySession({
     kernel: variant.kernel,
     entryPath: variant.entry,
+    constructionEntry: variant.constructionEntry,
     files,
     parameters: variant.id === project.defaultVariantId ? project.initialParameters : {},
     renderOptions: variant.renderOptions,

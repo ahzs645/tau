@@ -20,11 +20,13 @@
     },
     {
       "id": "opencascade",
-      "entry": "main.occt.ts"
+      "entry": "main.occt.ts",
+      "parameterGroup": "brep"
     },
     {
       "id": "replicad",
-      "entry": "main.replicad.ts"
+      "entry": "main.replicad.ts",
+      "parameterGroup": "brep"
     }
   ],
   "libraries": [

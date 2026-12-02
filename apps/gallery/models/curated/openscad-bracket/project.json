@@ -16,5 +16,19 @@
     "post_radius": 8,
     "hole_radius": 3.2
   },
-  "runtimeKernel": "openscad"
+  "runtimeKernel": "openscad",
+  "variants": [
+    {
+      "id": "openscad",
+      "entry": "main.scad",
+      "runtimeKernel": "openscad"
+    },
+    {
+      "id": "replicad",
+      "entry": "main.replicad.ts"
+    }
+  ],
+  "libraries": [
+    "GalleryBRep"
+  ]
 }

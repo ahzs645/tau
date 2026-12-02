@@ -25,12 +25,18 @@ export const createGallerySession = async (
   input: GallerySessionInput,
   options?: GallerySessionOptions,
 ): Promise<GallerySession> => {
-  const client = createRuntimeClient(
-    createWebWorkerClientOptions({
-      createWorker: () => createWorker(input.kernel),
-      operationTimeout: input.operationTimeout ?? 120_000,
-    }),
-  );
-  client.setTranscodeTimeout(input.operationTimeout ?? 120_000);
-  return createGallerySessionWithClient(client, input, options);
+  const makeClient = (kernel: GalleryKernel) => {
+    const client = createRuntimeClient(
+      createWebWorkerClientOptions({
+        createWorker: () => createWorker(kernel),
+        operationTimeout: input.operationTimeout ?? 120_000,
+      }),
+    );
+    client.setTranscodeTimeout(input.operationTimeout ?? 120_000);
+    return client;
+  };
+  return createGallerySessionWithClient(makeClient(input.kernel), input, {
+    ...options,
+    compiler: input.constructionEntry ? makeClient('openscad') : undefined,
+  });
 };

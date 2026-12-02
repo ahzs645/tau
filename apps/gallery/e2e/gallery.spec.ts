@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from 'playwright/test';
-import type { Page } from 'playwright/test';
+import type { Locator, Page } from 'playwright/test';
 import { measureGlb } from '#scripts/measure-glb.js';
-import { validateStepStructure, validateThreeMfStructure } from '#scripts/export-structure.js';
+import {
+  validateDrawingStructure,
+  validateStepStructure,
+  validateThreeMfStructure,
+} from '#scripts/export-structure.js';
 import { readNodeCatalog } from '#scripts/catalog-node.js';
 import { readGalleryLocation } from '#sharing/location.js';
 
@@ -17,6 +21,19 @@ const waitForPreview = async (page: Page): Promise<void> => {
 const waitForModel = async (page: Page): Promise<void> => {
   await waitForPreview(page);
   await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled({ timeout: 120_000 });
+};
+
+const exportControlSize = async (container: Locator, height: number) => {
+  const [picker, action] = await Promise.all([
+    container.getByRole('combobox', { name: 'Export format' }).boundingBox(),
+    container.getByRole('button', { name: 'Export', exact: true }).boundingBox(),
+  ]);
+  expect(picker).toBeTruthy();
+  expect(action).toBeTruthy();
+  expect(picker?.height).toBe(height);
+  expect(action?.height).toBe(height);
+  expect(action?.width).toBe(picker?.width);
+  return picker?.width;
 };
 
 test('static routes, searchable catalogue and legacy model links', async ({ page, request }, testInfo) => {
@@ -171,6 +188,7 @@ test('mobile layout keeps the viewer and parameter controls usable', async ({ pa
   const sheet = page.getByRole('dialog', { name: 'Share & export' });
   await actions.click();
   await expect(sheet.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+  await exportControlSize(sheet, 44);
   await expect(sheet.getByRole('textbox', { name: 'Share link' })).toHaveValue(/openscad-bracket/u);
   await sheet.getByRole('button', { name: 'Close' }).click();
   await page.screenshot({ path: testInfo.outputPath('model-mobile.png'), fullPage: true });
@@ -188,6 +206,49 @@ test('mobile layout keeps the viewer and parameter controls usable', async ({ pa
   await page.screenshot({ path: testInfo.outputPath('parameters-mobile.png'), fullPage: true });
   await page.getByRole('button', { name: '3D view', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Interactive model viewer' })).toBeVisible();
+});
+
+test('the Replicad Keyguard carries edits across engines and exports the laser drawing', async ({ page }) => {
+  test.setTimeout(300_000);
+  const rowParameter = 'number_of_rows';
+  const payload = Buffer.from(JSON.stringify({ [rowParameter]: 4 })).toString('base64url');
+  await page.goto('/keyguard-with-raised-tabs/?p=1.raw.' + payload);
+  await waitForModel(page);
+  const header = page.locator('header');
+  const initialExportWidth = await exportControlSize(header, 32);
+  const variants = page.getByRole('group', { name: 'Kernel variant' });
+  await variants.getByRole('button', { name: 'Replicad', exact: true }).click();
+  await expect(variants.getByRole('button', { name: 'Replicad', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await waitForModel(page);
+  expect(await exportControlSize(header, 32)).toBe(initialExportWidth);
+  const download = async (format: string) => {
+    await page.getByRole('combobox', { name: 'Export format' }).selectOption(format);
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const file = await pending;
+    const path = await file.path();
+    if (!path) {
+      throw new Error('The browser did not write the Keyguard ' + format + ' export.');
+    }
+    return new Uint8Array(await readFile(path));
+  };
+  const mesh = await measureGlb(await download('glb'));
+  // Four rows cut more material from the same tablet plate.
+  expect(mesh.signedVolumeMm3).toBeGreaterThan(129_000);
+  expect(mesh.signedVolumeMm3).toBeLessThan(130_000);
+  validateStepStructure(await download('step'));
+  const panel = page.getByRole('complementary', { name: 'Model parameters' });
+  const choose = async (field: string, option: string) => {
+    await panel.getByRole('searchbox', { name: 'Filter parameters…', exact: true }).fill(field);
+    await panel.getByRole('combobox', { name: 'Select for ' + field, exact: true }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  await choose('type_of_keyguard', 'Laser-Cut');
+  await choose('generate', 'first layer for SVG/DXF file');
+  const formats = page.getByRole('combobox', { name: 'Export format' });
+  await expect(formats.locator('option[value="dxf"]')).toBeAttached({ timeout: 120_000 });
+  expect(validateDrawingStructure('dxf', await download('dxf'))['entities']).toBeGreaterThan(0);
+  expect(validateDrawingStructure('svg', await download('svg'))['paths']).toBeGreaterThan(0);
 });
 
 test('a failing saved keyguard link stays editable and recovers without exporting a stale preview', async ({

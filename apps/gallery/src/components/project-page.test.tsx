@@ -63,7 +63,7 @@ vi.mock('#components/parameter-panel.jsx', () => ({
 }));
 vi.mock('#components/ar-button.jsx', () => ({ ArButton: () => undefined }));
 vi.mock('#components/theme.jsx', () => ({ ThemeToggle: () => undefined }));
-vi.mock('#components/source-dialog.jsx', () => ({ SourceDialog: () => undefined }));
+vi.mock('#components/source-dialog.jsx', () => ({ SourceDialog: () => <button type='button'>Source</button> }));
 vi.mock('#components/share-dialog.jsx', () => ({ ShareDialog: () => undefined }));
 
 const variant: GalleryVariant = {
@@ -133,6 +133,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('gallery code mode', () => {
+  it.each([undefined, 'false', '1', 'true'])('should gate the Source button for %s', async (value) => {
+    vi.stubEnv('VITE_GALLERY_CODE_MODE', value);
+    try {
+      mocks.create.mockResolvedValue(createSession());
+      render(<RoutedProject />);
+      await readyExport();
+      expect(Boolean(screen.queryByRole('button', { name: 'Source' }))).toBe(value === 'true');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe('gallery export lifetime', () => {
   it('should discard a pending export after an edit fails and allow export after recovery', async () => {
     const previous = Promise.withResolvers<readonly GalleryExportFile[]>();
@@ -197,6 +211,27 @@ describe('gallery export lifetime', () => {
       expect(await readyExport()).toHaveProperty('disabled', false);
     },
   );
+
+  it('should keep the edited dimensions when switching between compatible kernels', async () => {
+    const original: GalleryVariant = { ...variant, id: 'opencascade', kernel: 'opencascade', parameterGroup: 'brep' };
+    const alternate: GalleryVariant = {
+      ...original,
+      id: 'replicad',
+      kernel: 'replicad',
+      label: 'Replicad',
+      shortLabel: 'Replicad',
+    };
+    mocks.create.mockImplementation(createSession);
+    render(
+      <RoutedProject definition={{ ...project, defaultVariantId: original.id, variants: [original, alternate] }} />,
+    );
+    await readyExport();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply valid parameters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replicad Replicad' }));
+    const route = readGalleryLocation(new URL(globalThis.location.href));
+    expect(route.variantId).toBe('replicad');
+    expect(route.parameters).toEqual({ width: 20 });
+  });
 
   it.each(['variant', 'upload'])(
     'should discard a pending export when its source session changes through %s',

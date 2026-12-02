@@ -14,6 +14,7 @@ slot_gap = 4;
 slot_side_margin = 6;
 show_side_hooks = true;
 
+/* [Hidden] */
 comb_width = tooth_count * tooth_width + (tooth_count - 1) * tooth_gap + side_overhang * 2;
 slot_width = (comb_width - slot_side_margin * 2 - (slot_count - 1) * slot_gap) / slot_count;
 
