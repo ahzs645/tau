@@ -37,7 +37,7 @@
     font-family: var(--font-sans);
   }
   :root {
-    --gallery-parameter-width: 24rem;
+    --gallery-parameter-width: 22.5rem;
     --gallery-thumbnail-width: 7rem;
   }
   [data-color-scheme='dark'] {
@@ -76,7 +76,7 @@
   }
 }
 
-@media (max-width: 63.999rem) {
+@media (width < 80rem) {
   .gallery-workspace-with-parameters {
     display: flex;
     flex-direction: column;

@@ -48,44 +48,49 @@ const GalleryCard = memo(
           href={`/${encodeURIComponent(project.id)}`}
           onClick={open}
           aria-label={`Open ${project.title}`}
-          className='absolute inset-0 rounded-lg focus-visible:focus-outline'
+          className='absolute inset-0 z-10 rounded-lg focus-visible:focus-outline'
         />
-        <div className='gallery-card-media relative shrink-0 bg-muted/30'>
+        <div className='gallery-card-media relative shrink-0 overflow-hidden bg-muted/30'>
           {project.imageUrl ? (
-            <button
-              type='button'
-              onClick={preview}
-              className='relative z-10 size-full focus-visible:focus-outline'
-              aria-label={`Preview ${project.title}`}
-            >
-              <img src={project.imageUrl} alt={project.title} loading='lazy' className='size-full object-contain' />
-            </button>
+            <>
+              <button
+                type='button'
+                onClick={preview}
+                className='relative z-20 size-full focus-visible:focus-outline sm:hidden'
+                aria-label={`Preview ${project.title}`}
+              >
+                <img src={project.imageUrl} alt={project.title} loading='lazy' className='size-full object-cover' />
+              </button>
+              <img src={project.imageUrl} alt='' loading='lazy' className='hidden size-full object-cover sm:block' />
+            </>
           ) : (
             <div className='flex size-full items-center justify-center text-muted-foreground'>
               <Box aria-hidden className='size-10' />
             </div>
           )}
-        </div>
-        <div className='pointer-events-none flex min-w-0 flex-1 flex-col gap-2 p-4'>
-          <div className='flex items-start justify-between gap-2'>
-            <Heading level={2} variant='item'>
-              {project.title}
-            </Heading>
-            <span className='flex h-lh shrink-0 items-center'>
-              <ArrowUpRight aria-hidden className='size-4 text-muted-foreground' />
-            </span>
+          <div className='pointer-events-none absolute top-2 right-2 flex gap-1 max-sm:hidden'>
+            {projectKernels(project).map((engine) => (
+              <span key={engine} className='rounded-sm border bg-background/90 px-1.5 py-0.5 text-xs'>
+                {kernelLabel(engine)}
+              </span>
+            ))}
           </div>
-          <p className='line-clamp-3 text-sm text-muted-foreground'>{project.description}</p>
-          <div className='mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs text-muted-foreground'>
-            {project.category ? <span>{project.category}</span> : null}
-            <span>
-              {project.mode === 'static'
-                ? '3D model'
-                : projectKernels(project)
-                    .map((kernel) => kernelLabel(kernel))
-                    .join(' · ')}
+        </div>
+        <div className='pointer-events-none flex min-w-0 flex-1 flex-col p-3 sm:p-4'>
+          <Heading level={2} variant='item' className='truncate text-sm'>
+            {project.title}
+          </Heading>
+          <p className='mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground'>{project.description}</p>
+          <div className='mt-auto flex items-center justify-between gap-2 pt-3 text-xs sm:pt-4'>
+            <span className='truncate text-muted-foreground'>
+              {[project.category, project.presets.length > 0 && `${project.presets.length} presets`]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
-            {project.presets.length > 0 ? <span>{project.presets.length} presets</span> : null}
+            <span className='flex items-center gap-1 text-primary'>
+              <span className='max-sm:hidden'>Open</span>
+              <ArrowUpRight aria-hidden className='size-4' />
+            </span>
           </div>
         </div>
       </article>
@@ -178,7 +183,7 @@ export const GalleryList = (): React.JSX.Element => {
             </select>
             <select
               aria-label='Filter by engine'
-              className='gallery-select flex-1'
+              className='gallery-select flex-1 lg:hidden'
               value={kernel}
               onChange={(event) => {
                 setKernel(event.target.value);
@@ -191,6 +196,21 @@ export const GalleryList = (): React.JSX.Element => {
                 </option>
               ))}
             </select>
+            <div role='group' aria-label='Filter by engine' className='hidden flex-wrap items-center gap-1.5 lg:flex'>
+              {['all', ...kernels].map((engine) => (
+                <Button
+                  key={engine}
+                  size='sm'
+                  variant={engine === kernel ? 'default' : 'outline'}
+                  aria-pressed={engine === kernel}
+                  onClick={() => {
+                    setKernel(engine);
+                  }}
+                >
+                  {engine === 'all' ? 'All' : kernelLabel(engine)}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
         <p role='status' className='text-xs text-muted-foreground'>

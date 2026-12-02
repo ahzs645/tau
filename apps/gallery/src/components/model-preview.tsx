@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useId, useMemo } from 'react';
 import { useActorRef, useSelector } from '@xstate/react';
 import { ModelViewer } from '@taucad/viewer/model-viewer';
 import { ViewerControls } from '@taucad/viewer/cad/viewer-controls';
@@ -62,6 +62,7 @@ export const ModelPreview = memo(
     readonly mobileAction?: React.ReactNode;
     readonly status: string;
   }): React.JSX.Element => {
+    const viewportId = useId();
     const graphicsRef = useActorRef(graphicsMachine, {
       input: {
         enableSurfaces: defaultGraphicsSettings.enableSurfaces,
@@ -85,6 +86,7 @@ export const ModelPreview = memo(
       <ViewerEnvironmentProvider value={environment}>
         <GraphicsProvider graphicsRef={graphicsRef}>
           <div
+            id={viewportId}
             data-viewer-frame
             className='gallery-viewer-frame @container/viewer relative size-full min-h-0 overflow-hidden'
             role='region'
@@ -99,6 +101,7 @@ export const ModelPreview = memo(
                 viewerState='ready'
                 graphicsRef={graphicsRef}
                 sourceFile={sourceFile}
+                gizmoContainer={`[id="${viewportId}"]`}
                 enablePan
                 enableZoom
                 graphicsOptions={graphicsOptions}
@@ -121,7 +124,7 @@ export const ModelPreview = memo(
                 <Skeleton aria-hidden className='aspect-square h-1/2 max-w-full rounded-2xl' />
               </div>
             )}
-            <div className='pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-6rem)] flex-wrap items-center gap-2'>
+            <div className='pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-144px)] flex-wrap items-center gap-2'>
               <ModelDimensions />
               <WaitIndicator
                 active={status === 'loading' || status === 'rendering'}
@@ -132,8 +135,8 @@ export const ModelPreview = memo(
               />
             </div>
             {result ? (
-              <div className='pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-col items-center'>
-                <ViewerControls navigationKeys enableTouchTargets mobileAction={mobileAction} />
+              <div className='pointer-events-none absolute inset-x-2 bottom-2 z-20 flex flex-col items-center-safe'>
+                <ViewerControls navigationKeys mobileAction={mobileAction} />
               </div>
             ) : null}
           </div>

@@ -78,7 +78,7 @@ export const SourceDialog = ({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant='outline' size='touch'>
+        <Button variant='outline' size='sm'>
           <Code aria-hidden />
           <span className='max-sm:sr-only'>Source</span>
         </Button>
