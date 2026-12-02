@@ -1,8 +1,9 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { ArrowUpRight, Box, Search, X } from 'lucide-react';
+import { ArrowUpRight, Box, Layers, Search, Tags, X } from 'lucide-react';
 import { Button } from '@taucad/ui/components/button';
 import { Heading } from '@taucad/ui/components/heading';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@taucad/ui/components/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@taucad/ui/components/select';
 import { Input } from '@taucad/ui/components/input';
 import { listPublicProjects } from '#catalog/catalog.js';
 import type { GalleryProject } from '#catalog/types.js';
@@ -98,6 +99,55 @@ const GalleryCard = memo(
   },
 );
 
+function GalleryFilter({
+  label,
+  value,
+  onChange,
+  options,
+  allLabel,
+  icon,
+  format = String,
+  className,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly options: readonly string[];
+  readonly allLabel: string;
+  readonly icon: React.ReactNode;
+  readonly format?: (value: string) => string;
+  readonly className?: string;
+}): React.JSX.Element {
+  const selection = value === 'all' ? allLabel : format(value);
+  return (
+    <div className={className}>
+      <Select size='md' value={value} onValueChange={onChange}>
+        <SelectTrigger
+          aria-label={`${label}: ${selection}`}
+          title={`${label}: ${selection}`}
+          data-active={value !== 'all'}
+          className='shadow-xs max-sm:flex max-sm:size-8 max-sm:justify-center max-sm:p-0 max-sm:data-[active=true]:bg-accent max-sm:[&>svg:last-child]:hidden'
+        >
+          <span aria-hidden className='sm:hidden'>
+            {icon}
+          </span>
+          <span className='max-sm:sr-only'>
+            <SelectValue />
+          </span>
+        </SelectTrigger>
+        <SelectContent position='popper'>
+          <SelectItem value='all'>{allLabel}</SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {format(option)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 export const GalleryList = (): React.JSX.Element => {
   const projects = useMemo(() => listPublicProjects(), []);
   const categories = useMemo(
@@ -145,74 +195,61 @@ export const GalleryList = (): React.JSX.Element => {
   return (
     <main className='gallery-home min-h-dvh bg-background text-foreground'>
       <section className='mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 md:px-6'>
-        <header className='flex items-center justify-between gap-3'>
-          <Heading level={1} variant='title'>
+        <header className='sticky top-0 z-20 flex items-center gap-1.5 border-b bg-background py-2 sm:gap-3'>
+          <Heading level={1} variant='title' className='shrink-0 whitespace-nowrap'>
             3D gallery
           </Heading>
-          <ThemeToggle />
-        </header>
-        <div className='gallery-filters sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b bg-background py-3'>
           <div className='relative min-w-0 flex-1'>
-            <Search aria-hidden className='pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground' />
+            <Search
+              aria-hidden
+              className='pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground'
+            />
             <Input
               type='search'
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
               }}
-              className='h-11 pl-9 text-base'
+              className='pl-7'
               aria-label='Search gallery'
-              placeholder='Search gallery'
+              placeholder='Search'
             />
           </div>
-          <div className='flex min-w-0 flex-1 gap-2 md:flex-none'>
-            <select
-              aria-label='Filter by category'
-              className='gallery-select flex-1'
-              value={category}
-              onChange={(event) => {
-                setCategory(event.target.value);
-              }}
-            >
-              <option value='all'>All categories</option>
-              {categories.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label='Filter by engine'
-              className='gallery-select flex-1 lg:hidden'
-              value={kernel}
-              onChange={(event) => {
-                setKernel(event.target.value);
-              }}
-            >
-              <option value='all'>All engines</option>
-              {kernels.map((item) => (
-                <option key={item} value={item}>
-                  {kernelLabel(item)}
-                </option>
-              ))}
-            </select>
-            <div role='group' aria-label='Filter by engine' className='hidden flex-wrap items-center gap-1.5 lg:flex'>
-              {['all', ...kernels].map((engine) => (
-                <Button
-                  key={engine}
-                  size='sm'
-                  variant={engine === kernel ? 'default' : 'outline'}
-                  aria-pressed={engine === kernel}
-                  onClick={() => {
-                    setKernel(engine);
-                  }}
-                >
-                  {engine === 'all' ? 'All' : kernelLabel(engine)}
-                </Button>
-              ))}
-            </div>
+          <GalleryFilter
+            label='Filter by category'
+            allLabel='All categories'
+            value={category}
+            onChange={setCategory}
+            options={categories}
+            icon={<Tags />}
+          />
+          <GalleryFilter
+            label='Filter by engine'
+            allLabel='All engines'
+            value={kernel}
+            onChange={setKernel}
+            options={kernels}
+            format={kernelLabel}
+            icon={<Layers />}
+            className='lg:hidden'
+          />
+          <div role='group' aria-label='Filter by engine' className='hidden items-center gap-1.5 lg:flex'>
+            {['all', ...kernels].map((engine) => (
+              <Button
+                key={engine}
+                size='sm'
+                variant={engine === kernel ? 'default' : 'outline'}
+                aria-pressed={engine === kernel}
+                onClick={() => {
+                  setKernel(engine);
+                }}
+              >
+                {engine === 'all' ? 'All' : kernelLabel(engine)}
+              </Button>
+            ))}
           </div>
-        </div>
+          <ThemeToggle />
+        </header>
         <p role='status' className='text-xs text-muted-foreground'>
           {filtered.length} of {projects.length} projects
         </p>
