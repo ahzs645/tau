@@ -255,6 +255,18 @@ test('a failing saved keyguard link stays editable and recovers without exportin
   expect(readGalleryLocation(new URL(page.url())).parameters).toEqual(project.initialParameters);
 });
 
+for (const [query, label] of [
+  ['', 'OpenCASCADE'],
+  ['?p=1.raw.e30', 'OpenSCAD'],
+  ['?variant=replicad', 'Replicad'],
+] as const) {
+  test(`Gel Comb link ${query || '(no query)'} opens ${label}`, async ({ page }) => {
+    await page.goto(`/parametric-gel-comb/${query}`);
+    const variants = page.getByRole('group', { name: 'Kernel variant' });
+    await expect(variants.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+}
+
 test('stamp artwork and the handle selector change the real exported geometry', async ({ page }) => {
   test.setTimeout(300_000);
   const exportGeometry = async () => {
@@ -268,7 +280,7 @@ test('stamp artwork and the handle selector change the real exported geometry', 
     }
     return measureGlb(new Uint8Array(await readFile(filename)));
   };
-  await page.goto('/stamp/');
+  await page.goto('/stamp/?variant=openscad');
   await waitForModel(page);
   const original = await exportGeometry();
   await page.getByLabel('Artwork (SVG)', { exact: true }).setInputFiles({

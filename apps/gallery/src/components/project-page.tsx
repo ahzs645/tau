@@ -29,6 +29,8 @@ export const ProjectPage = ({
 }): React.JSX.Element => {
   const variant =
     project.variants.find((item) => item.id === route.variantId) ??
+    // Existing parameter links omit the engine when their values belong to the authored default.
+    (route.hasParameters ? undefined : project.variants.find((item) => item.id === 'opencascade')) ??
     project.variants.find((item) => item.id === project.defaultVariantId) ??
     project.variants[0];
   const variantId = variant?.id ?? 'static';
