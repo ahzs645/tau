@@ -1,29 +1,16 @@
 import type { NCollection_List_TopoDS_Shape as NCollection_List_TopoDS_ShapeInstance } from 'libcascade';
 import { closedWire } from './GalleryBRep/wire.js';
-/**
- * Stamp — OpenCASCADE variant of `Main.scad`, rendering the artwork the
- * OpenSCAD original cannot.
- *
- * The shipped `yaa.svg` is a stroke drawing: 1624 `<line>` elements with
- * `fill: none` and a 2.27 px stroke. OpenSCAD's `import()` builds geometry from
- * fill area, so it imports as nothing and the model's `offset()` thickens
- * emptiness into radial slivers across the stamp face. Here the strokes are
- * read directly (`lib/svg-strokes.ts`) and given width as solids, which is both
- * simpler and correct.
- *
- * The artwork arrives through the bundler's `?raw` import, so it is the
- * project's own file — or a viewer-uploaded one written to the same name.
- *
- * Deviation from the original: the OpenSCAD version imports two STL templates
- * for the handle and knub. Meshes are not BRep, so this variant builds the
- * stamp plate and its artwork only; `component_selection` therefore has no
- * handle option.
- */
+import { templateSolid } from './lib/template.js';
+import handleMesh from './stamp_template_handle.stl?binary';
+import knubMesh from './stamp_template_knub.stl?binary';
 import artworkSource from './yaa.svg?raw';
 import type { TopoDS_Shape } from 'libcascade';
 import { parseSvgStrokes, placeStrokes, simplifyStrokes } from './lib/svg-strokes.js';
-import type { StrokeSegment, Vec2 } from './lib/svg-strokes.js';
+import { artworkProfiles, placeUploadedArtwork } from './lib/profiles.js';
+import uploadedArtwork from './lib/uploaded-artwork.json';
+import type { Polygon } from './lib/profiles.js';
 export const defaultParams = {
+  component_selection: 'stamp',
   /** 'negative' engraves the artwork into the face; 'positive' raises it. */
   svgStyle: 'negative',
   svgStrokeWidth: 0.7,
@@ -43,20 +30,38 @@ export const defaultParams = {
   plateThickness: 2.5,
   roundedRadius: 5,
   stampRidgeHeight: 2.5,
-  /**
-   * Direction change tolerated when merging the artwork's consecutive line
-   * segments. Every segment costs a boolean, so this is the knob between the
-   * drawing's fidelity and its cost. Measured on `yaa.svg`'s 1624 plotter
-   * segments: 30° renders in 45 s but melts the speech bubble's lettering into
-   * the bubble; 14° takes 81 s and reads correctly; 8° costs 124 s and is not
-   * visibly better than 14°.
-   */
+  /** Maximum direction change when simplifying a run of plotter lines, in degrees. */
   simplifyAngleDeg: 14,
+};
+
+export const jsonSchema = {
+  type: 'object',
+  required: Object.keys(defaultParams),
+  properties: {
+    ...Object.fromEntries(
+      Object.entries(defaultParams).map(([key, value]) => [
+        key,
+        {
+          type: typeof value,
+          default: value,
+          title: key
+            .replace(/^svg/, 'SVG')
+            .replace(/([a-zG])([A-Z])/g, '$1 $2')
+            .replace(/^./, (c) => c.toUpperCase()),
+        },
+      ]),
+    ),
+    component_selection: { type: 'string', title: 'Component', enum: ['stamp', 'handle'], default: 'stamp' },
+    svgStyle: { type: 'string', title: 'SVG style', enum: ['negative', 'positive'], default: 'negative' },
+  },
 };
 
 export function createModel(
   oc: Pick<
     typeof import('libcascade'),
+    | 'gp_Ax1'
+    | 'gp_Trsf'
+    | 'BRepBuilderAPI_Transform'
     | 'BRepAlgoAPI_Cut'
     | 'BRepAlgoAPI_Fuse'
     | 'BRepBuilderAPI_MakeFace'
@@ -68,7 +73,8 @@ export function createModel(
     | 'gp_Pnt'
     | 'gp_Vec'
   > &
-    Parameters<typeof closedWire>[0],
+    Parameters<typeof closedWire>[0] &
+    Parameters<typeof templateSolid>[0],
 ) {
   const {
     BRepAlgoAPI_Cut,
@@ -176,28 +182,24 @@ export function createModel(
     const halfLength = p.plateLength / 2;
     const radius = Math.min(p.roundedRadius, Math.min(halfWidth, halfLength));
 
-    const parts: TopoDS_Shape[] = [
+    const rectangle = (x: number, y: number) =>
       polygonPrism(
         [
-          [-halfWidth + radius, -halfLength],
-          [halfWidth - radius, -halfLength],
-          [halfWidth - radius, halfLength],
-          [-halfWidth + radius, halfLength],
+          [-x, -y],
+          [x, -y],
+          [x, y],
+          [-x, y],
         ],
         height,
-      ),
-      polygonPrism(
-        [
-          [-halfWidth, -halfLength + radius],
-          [halfWidth, -halfLength + radius],
-          [halfWidth, halfLength - radius],
-          [-halfWidth, halfLength - radius],
-        ],
-        height,
-      ),
-    ];
-    for (const x of [-halfWidth + radius, halfWidth - radius]) {
-      for (const y of [-halfLength + radius, halfLength - radius]) {
+      );
+    if (radius <= 0) return rectangle(halfWidth, halfLength);
+    const xInset = halfWidth - radius;
+    const yInset = halfLength - radius;
+    const parts: TopoDS_Shape[] = [];
+    if (xInset > 0) parts.push(rectangle(xInset, halfLength));
+    if (yInset > 0) parts.push(rectangle(halfWidth, yInset));
+    for (const x of new Set([-xInset, xInset])) {
+      for (const y of new Set([-yInset, yInset])) {
         parts.push(cylinderAt([x, y], radius, height));
       }
     }
@@ -205,116 +207,51 @@ export function createModel(
     return fuse(...parts);
   }
 
-  /** One stroke body: a rectangle the length of the segment, extruded. */
-  function strokeBody(segment: StrokeSegment, width: number, height: number, baseZ: number): TopoDS_Shape | undefined {
-    const [x1, y1] = segment.from;
-    const [x2, y2] = segment.to;
-    const [dx, dy] = [x2 - x1, y2 - y1];
-    const length = Math.hypot(dx, dy);
-    if (length < 1e-9) {
-      return undefined;
-    }
-
-    // Unit normal, so the rectangle straddles the segment by half a stroke width.
-    const radius = width / 2;
-    const [nx, ny] = [(-dy / length) * radius, (dx / length) * radius];
-    return polygonPrism(
-      [
-        [x1 + nx, y1 + ny],
-        [x2 + nx, y2 + ny],
-        [x2 - nx, y2 - ny],
-        [x1 - nx, y1 - ny],
-      ],
-      height,
-      baseZ,
-    );
-  }
-
-  /**
-   * Every distinct stroke end, once.
-   *
-   * `yaa.svg` declares `stroke-linecap: round` and `stroke-linejoin: round`, and
-   * both are the same thing here: a disc of the stroke's radius centred on the
-   * point. Without them a turn leaves an uncovered wedge on its outer side, which
-   * survives the cut as a hair of material along the artwork.
-   */
-  function strokeJoints(segments: readonly StrokeSegment[], tolerance = 1e-6): Vec2[] {
-    const seen = new Map<string, Vec2>();
-    for (const segment of segments) {
-      for (const point of [segment.from, segment.to]) {
-        const key = `${Math.round(point[0] / tolerance)},${Math.round(point[1] / tolerance)}`;
-        if (!seen.has(key)) {
-          seen.set(key, point);
-        }
-      }
-    }
-
-    return [...seen.values()];
-  }
-
-  /**
-   * Applies the artwork in batches, building each batch's solids only when it is
-   * about to be consumed.
-   *
-   * Building every stroke first and then booleaning holds ~1000 solids live at
-   * once, which exhausts the wasm heap before the booleans even start. Generating
-   * a batch, consuming it, and moving on keeps the live count at `batchSize`.
-   */
-  function applyArtwork(
-    plate: TopoDS_Shape,
-    tools: ReadonlyArray<() => TopoDS_Shape | undefined>,
-    raised: boolean,
-    // Fifteen, not a hundred: BOPAlgo's cost is superlinear in how many tools in
-    // one operation intersect *each other*, and chained strokes all touch their
-    // neighbours. Profiling batches of 100 gave 4.6 s, 185 s, 239 s, 58 s — the
-    // spikes are the dense passages of the drawing, not a growing base. Fifteen
-    // makes every batch 0.2–1.4 s and the whole render 20x faster.
-    batchSize = 15,
-  ): TopoDS_Shape {
-    let result = plate;
-    for (let index = 0; index < tools.length; index += batchSize) {
-      const batch = tools
-        .slice(index, index + batchSize)
-        .map((build) => build())
-        .filter((solid): solid is TopoDS_Shape => solid !== undefined);
-      if (batch.length === 0) {
-        continue;
-      }
-
-      result = raised ? fuse(result, ...batch) : cut(result, ...batch);
-    }
-
-    return result;
+  function artworkPrism([outer, ...holes]: Polygon, height: number, baseZ: number) {
+    const prism = (ring: Polygon[number]) => polygonPrism(ring, height, baseZ);
+    return cut(prism(outer!), ...holes.map(prism));
   }
 
   function main(params: Params = defaultParams): TopoDS_Shape {
     const p = { ...defaultParams, ...params };
-    const strokes = placeStrokes(
-      simplifyStrokes(parseSvgStrokes(artworkSource, p.svgStrokeWidth), p.simplifyAngleDeg),
-      {
-        scale: p.svgScale,
-        offset: [p.svgAdjustX, p.svgAdjustY],
-        mirrorX: p.svgMirror,
-      },
-    );
-    // The document's own stroke width, scaled, plus the model's thickening —
-    // the role `offset(r = svg_stroke_width / 2)` plays in the original.
-    const strokeWidth = strokes.strokeWidth + p.svgStrokeWidth;
-
-    const seamOverlap = 0.1;
-    const toolHeight = p.plateThickness + 2 * seamOverlap;
+    if (p.component_selection === 'handle') {
+      return templateSolid(oc, handleMesh, '/stamp-handle.stl');
+    }
+    const originalArtwork = () => {
+      const strokes = placeStrokes(
+        simplifyStrokes(parseSvgStrokes(artworkSource, p.svgStrokeWidth), p.simplifyAngleDeg),
+        { scale: p.svgScale, offset: [p.svgAdjustX, p.svgAdjustY], mirrorX: p.svgMirror },
+      );
+      return { fills: [], strokes: [{ segments: strokes.segments, width: strokes.strokeWidth + p.svgStrokeWidth }] };
+    };
+    const profiles = artworkProfiles(uploadedArtwork ? placeUploadedArtwork(uploadedArtwork, p) : originalArtwork());
     const raised = p.svgStyle === 'positive';
-    const artworkZ = raised ? p.plateThickness - seamOverlap : -seamOverlap;
-
-    const toolHeightForStyle = raised ? p.stampRidgeHeight + seamOverlap : toolHeight;
-    const tools = [
-      ...strokes.segments.map((segment) => () => strokeBody(segment, strokeWidth, toolHeightForStyle, artworkZ)),
-      ...strokeJoints(strokes.segments).map(
-        (point) => () => cylinderAt(point, strokeWidth / 2, toolHeightForStyle, artworkZ),
-      ),
-    ];
-
-    return applyArtwork(roundedPlate(p, p.plateThickness), tools, raised);
+    const overlap = 0.1;
+    const height = raised ? p.stampRidgeHeight + overlap : p.plateThickness + 2 * overlap;
+    const baseZ = raised ? p.plateThickness - overlap : -overlap;
+    const relief = profiles.map((polygon) => artworkPrism(polygon, height, baseZ));
+    const plate = roundedPlate(p, p.plateThickness);
+    const face = raised ? fuse(plate, ...relief) : cut(plate, ...relief);
+    const sleeveHeight = 10;
+    const sleeve = cut(roundedPlate(p, sleeveHeight), cylinderAt([0, 0], 9.9, sleeveHeight));
+    const knub = templateSolid(oc, knubMesh, '/stamp-knub.stl');
+    const transform = new oc.gp_Trsf();
+    const origin = new gp_Pnt(0, 0, 0);
+    const direction = new gp_Dir(0, 0, 1);
+    const axis = new oc.gp_Ax1(origin, direction);
+    transform.SetRotation(axis, Math.PI / 6);
+    const rotatedKnub = shapeOf(new oc.BRepBuilderAPI_Transform(knub, transform, false));
+    const lift = new gp_Vec(0, 0, sleeveHeight);
+    transform.SetTranslation(lift);
+    const liftedFace = shapeOf(new oc.BRepBuilderAPI_Transform(face, transform, false));
+    lift.delete();
+    axis.delete();
+    direction.delete();
+    origin.delete();
+    transform.delete();
+    face.delete();
+    knub.delete();
+    return fuse(sleeve, rotatedKnub, liftedFace);
   }
 
   return main;

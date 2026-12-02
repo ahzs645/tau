@@ -197,7 +197,7 @@ describe('gallery recovery from an initially failing saved preset', () => {
     expect(screen.queryByRole('status', { name: 'Loading model parameters' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Reset parameters' })).toHaveProperty('disabled', false);
     expect(download).toHaveProperty('disabled', true);
-    expect(screen.getByRole('combobox', { name: 'Preset' })).toHaveProperty('value', 'preset-2');
+    expect(screen.getByRole('combobox', { name: 'Preset' }).textContent).toBe('New set 2');
 
     await act(async () => {
       first.reject(new Error(frameError));

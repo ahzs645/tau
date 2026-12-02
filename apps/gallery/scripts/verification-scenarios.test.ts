@@ -24,7 +24,8 @@ describe('public gallery verification coverage', () => {
         expect(new Set(scenarios.map(({ name }) => name)).size).toBe(scenarios.length);
         if (
           variant.id !== project.defaultVariantId &&
-          !project.presets.some((preset) => preset.variantIds.includes(variant.id))
+          !project.presets.some((preset) => preset.variantIds.includes(variant.id)) &&
+          !project.components?.variantIds.includes(variant.id)
         ) {
           expect(scenarios).toEqual([{ name: 'defaults' }]);
           continue;
@@ -45,7 +46,7 @@ describe('public gallery verification coverage', () => {
     }
   });
 
-  it('should require all 122 public cases and 490 positive export requests for the full command', async () => {
+  it('should require all 126 public cases and 506 positive export requests for the full command', async () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
     const cases = catalogue.flatMap(({ project }) =>
@@ -54,7 +55,7 @@ describe('public gallery verification coverage', () => {
       ),
     );
     const staticCount = catalogue.filter(({ project }) => project.mode === 'static').length;
-    expect(cases.length + staticCount).toBe(122);
+    expect(cases.length + staticCount).toBe(126);
     const rejections = cases.filter(({ scenario }) => scenario.expectedError !== undefined);
     expect(rejections.map(({ project, scenario }) => `${project.id}/${scenario.name}`).sort()).toEqual([
       'bottle-separator/bed-too-small',
@@ -68,12 +69,12 @@ describe('public gallery verification coverage', () => {
     );
     expect(keyguardRejection?.scenario.parameters?.['generate']).toBe('keyguard frame');
     expect(keyguardRejection?.scenario.parameters?.['have_a_keyguard_frame']).toBe('no');
-    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(117);
+    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(121);
     expect(staticCount).toBe(1);
     const exports = cases
       .filter(({ scenario }) => scenario.expectedError === undefined)
       .flatMap(({ variant }) => variant.exportFormats.filter((format) => format !== 'svg' && format !== 'dxf'));
-    expect(exports).toHaveLength(490);
+    expect(exports).toHaveLength(506);
     expect(
       Object.fromEntries(
         ['glb', 'stl', 'step', '3mf', 'obj'].map((format) => [
@@ -82,16 +83,16 @@ describe('public gallery verification coverage', () => {
         ]),
       ),
     ).toEqual({
-      glb: 117,
-      stl: 108,
-      step: 108,
-      '3mf': 102,
+      glb: 121,
+      stl: 112,
+      step: 112,
+      '3mf': 106,
       // eslint-disable-next-line id-denylist -- Wavefront OBJ is a public export format key.
       obj: 55,
     });
     expect(cases.filter(({ scenario }) => scenario.expectedComponents !== undefined)).toHaveLength(12);
     expect(
       cases.filter(({ project, scenario }) => project.id === 'stamp' && scenario.name.startsWith('component-')),
-    ).toHaveLength(2);
+    ).toHaveLength(6);
   });
 });

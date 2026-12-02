@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Upload } from 'lucide-react';
+import { ParameterSelect } from '@taucad/viewer/parameters/parameter-select';
 import { Parameters } from '@taucad/viewer/parameters/parameters';
 import { Button } from '@taucad/ui/components/button';
 import { Heading } from '@taucad/ui/components/heading';
@@ -117,8 +118,8 @@ const UploadField = memo(
       <div className='flex flex-col gap-2 border-t py-3'>
         <span className='text-sm font-medium'>{slot.label}</span>
         {slot.description ? <p className='text-xs text-muted-foreground'>{slot.description}</p> : null}
-        <div className='flex flex-wrap items-center gap-2'>
-          <label className='relative inline-flex min-h-11 cursor-action items-center gap-2 rounded-md border bg-background px-3 text-sm hover:bg-accent has-[:focus-visible]:focus-outline'>
+        <div className='flex w-full flex-col gap-2'>
+          <label className='relative flex h-(--param-field-h) w-full cursor-action items-center gap-2 rounded-md border border-border/50 bg-muted px-2 text-sm text-muted-foreground hover:border-border hover:text-foreground has-[:focus-visible]:focus-outline'>
             <Upload aria-hidden className='size-4' />
             <span>{busy ? 'Reading file…' : asset ? 'Replace file' : 'Choose file'}</span>
             <input
@@ -191,8 +192,8 @@ export const ParameterPanel = ({
     );
   }, [presets, parameters, parameterDescription?.defaultParameters]);
   const applyPreset = useCallback(
-    (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const preset = presets.find((item) => item.id === event.target.value);
+    (value: string) => {
+      const preset = presets.find((item) => item.id === value);
       if (preset) {
         onReplace(preset.parameters);
       }
@@ -215,7 +216,7 @@ export const ParameterPanel = ({
       className='gallery-parameters flex min-h-0 min-w-0 flex-col overflow-y-auto border-l bg-background'
       aria-label='Model parameters'
     >
-      <div className='flex flex-col gap-3 p-4'>
+      <div className='flex flex-col gap-3 p-4 [--param-field-color-focus:var(--color-foreground)] [--param-field-color:var(--color-muted-foreground)] [--param-field-h:1.5rem] pointer-coarse:[--param-field-h:2.5rem]'>
         <div className='flex items-center justify-between gap-3'>
           <Heading level={2} variant='label'>
             Parameters
@@ -228,38 +229,35 @@ export const ParameterPanel = ({
         <p className='text-sm text-muted-foreground'>{project.description}</p>
         {variant?.notes ? <p className='text-xs text-muted-foreground'>{variant.notes}</p> : null}
         {presets.length > 0 ? (
-          <label className='flex flex-col gap-1 text-sm'>
-            <span>Preset</span>
-            <select value={activePreset} onChange={applyPreset} className='gallery-select'>
-              <option value='' disabled>
-                Custom settings
-              </option>
-              {presets.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className='flex flex-col gap-1 text-sm'>
+            <label htmlFor='gallery-preset'>Preset</label>
+            <div className='flex'>
+              <ParameterSelect
+                id='gallery-preset'
+                label='Preset'
+                value={activePreset}
+                placeholder='Custom settings'
+                groups={[{ options: presets.map(({ id, name }) => ({ value: id, label: name })) }]}
+                onChange={applyPreset}
+              />
+            </div>
+          </div>
         ) : null}
         {components ? (
-          <label className='flex flex-col gap-1 text-sm'>
-            <span>{components.label}</span>
-            <select
-              className='gallery-select'
-              aria-label={components.label}
-              value={componentValue(components, parameters, presentation?.componentValue)}
-              onChange={(event) => {
-                onReplace({ ...parameters, [components.parameter]: event.target.value });
-              }}
-            >
-              {components.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className='flex flex-col gap-1 text-sm'>
+            <label htmlFor='gallery-component'>{components.label}</label>
+            <div className='flex'>
+              <ParameterSelect
+                id='gallery-component'
+                label={components.label}
+                value={componentValue(components, parameters, presentation?.componentValue)}
+                groups={[{ options: components.options }]}
+                onChange={(value) => {
+                  onReplace({ ...parameters, [components.parameter]: value });
+                }}
+              />
+            </div>
+          </div>
         ) : null}
         {project.uploads.map((slot) => (
           <UploadField
@@ -296,13 +294,6 @@ export const ParameterPanel = ({
           <Skeleton aria-hidden className='h-10 w-full' />
         </div>
       )}
-      <div className='mt-auto flex flex-col gap-2 border-t p-4 text-xs text-muted-foreground'>
-        {project.author ? <p>By {project.author}</p> : null}
-        {project.license ? <p>{project.license}</p> : null}
-        <a href={project.sourceUrl} target='_blank' rel='noreferrer' className='underline underline-offset-4'>
-          Project source and attribution
-        </a>
-      </div>
     </aside>
   );
 };

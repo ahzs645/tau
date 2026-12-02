@@ -303,7 +303,8 @@ test('a failing saved keyguard link stays editable and recovers without exportin
   expect(geometry.surfaceAreaMm2).toBeGreaterThan(0);
 
   const dimensions = await page.getByLabel('Model dimensions', { exact: true }).textContent();
-  await panel.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('preset-2');
+  await panel.getByRole('combobox', { name: 'Preset', exact: true }).click();
+  await page.getByRole('option', { name: 'New set 2', exact: true }).click();
   await expect(downloadButton).toBeDisabled();
   await expect(alert).toContainText(actionableError, { timeout: 120_000 });
   await expect(alert).toContainText('The last successful preview is still visible.');
@@ -328,22 +329,23 @@ for (const [query, label] of [
   });
 }
 
+const exportStampGeometry = async (page: Page) => {
+  await page.getByRole('combobox', { name: 'Export format' }).selectOption('glb');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const download = await pending;
+  const filename = await download.path();
+  if (!filename) {
+    throw new Error('No stamp GLB download was written.');
+  }
+  return measureGlb(new Uint8Array(await readFile(filename)));
+};
+
 test('stamp artwork and the handle selector change the real exported geometry', async ({ page }) => {
   test.setTimeout(300_000);
-  const exportGeometry = async () => {
-    await page.getByRole('combobox', { name: 'Export format' }).selectOption('glb');
-    const pending = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
-    const download = await pending;
-    const filename = await download.path();
-    if (!filename) {
-      throw new Error('No stamp GLB download was written.');
-    }
-    return measureGlb(new Uint8Array(await readFile(filename)));
-  };
   await page.goto('/stamp/?variant=openscad');
   await waitForModel(page);
-  const original = await exportGeometry();
+  const original = await exportStampGeometry(page);
   await page.getByLabel('Artwork (SVG)', { exact: true }).setInputFiles({
     name: 'test-artwork.svg',
     mimeType: 'image/svg+xml',
@@ -353,16 +355,17 @@ test('stamp artwork and the handle selector change the real exported geometry', 
   });
   await expect(page.getByText('test-artwork.svg', { exact: true })).toBeVisible();
   await waitForModel(page);
-  const uploaded = await exportGeometry();
+  const uploaded = await exportStampGeometry(page);
   expect(Math.abs(original.signedVolumeMm3 - uploaded.signedVolumeMm3)).toBeGreaterThan(1);
 
   const component = page.getByRole('combobox', { name: 'Component', exact: true });
   await expect(component).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: /Select for Component/iu })).toHaveCount(0);
-  await component.selectOption('handle');
+  await component.click();
+  await page.getByRole('option', { name: 'Handle', exact: true }).click();
   await waitForModel(page);
-  await expect(component).toHaveValue('handle');
-  const handle = await exportGeometry();
+  await expect(component).toHaveText('Handle');
+  const handle = await exportStampGeometry(page);
   // The preserved handle STL is Z-up 20 × 23.094 × 50 mm; GLB downloads use canonical Y-up metres.
   expect(handle.boundsMm.size[0]).toBeCloseTo(20, 2);
   expect(handle.boundsMm.size[1]).toBeCloseTo(50, 2);
@@ -394,18 +397,56 @@ test('stamp artwork and the handle selector change the real exported geometry', 
   expect(validateStepStructure(step)['surfaces']).toBeGreaterThan(0);
 
   const parametersPanel = page.getByRole('complementary', { name: 'Model parameters' });
-  const attribution = parametersPanel.getByRole('link', { name: 'Project source and attribution' });
-  await attribution.scrollIntoViewIfNeeded();
-  await expect(attribution).toBeInViewport();
-  const formBounds = await parametersPanel.locator('[data-slot="parameters"]').boundingBox();
-  const attributionBounds = await attribution.boundingBox();
-  if (!formBounds || !attributionBounds) {
-    throw new Error('The stamp parameter form and attribution must remain visible in the parameter pane.');
-  }
-  expect(formBounds.y + formBounds.height).toBeLessThanOrEqual(attributionBounds.y);
+  await expect(parametersPanel.getByRole('link', { name: 'Project source and attribution' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Uploaded files stay in this browser');
+});
+
+test('Replicad Stamp uses styled controls and preserves a hole in uploaded artwork', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto('/stamp/?variant=replicad&p=1.raw.e30');
+  await waitForModel(page);
+  const component = page.getByRole('combobox', { name: 'Component', exact: true });
+  const style = page.getByRole('combobox', { name: /Select for SVG style/iu });
+  await expect(component).toHaveText('Stamp');
+  await expect(style).toHaveText('negative');
+  const input = page.getByLabel('Artwork (SVG)', { exact: true });
+  await input.setInputFiles({
+    name: 'ring.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M0 0H80V80H0Z M20 20V60H60V20Z"/></svg>',
+    ),
+  });
+  await expect(page.getByText('ring.svg', { exact: true })).toBeVisible();
+  await waitForModel(page);
+  const stroke = page.getByRole('spinbutton', { name: 'Input for SVG Stroke Width', exact: true });
+  await stroke.fill('0');
+  await stroke.press('Enter');
+  await waitForModel(page);
+  const negative = await exportStampGeometry(page);
+  await style.click();
+  await page.getByRole('option', { name: 'positive', exact: true }).click();
+  await waitForModel(page);
+  const positive = await exportStampGeometry(page);
+  // The 10 × 10 mm square has a 5 × 5 mm hole. Each style changes 2.5 mm of face height.
+  expect(positive.signedVolumeMm3 - negative.signedVolumeMm3).toBeCloseTo(2 * 2.5 * (100 - 25), 0);
+  await component.click();
+  await page.getByRole('option', { name: 'Handle', exact: true }).click();
+  await waitForModel(page);
+  await expect(page.getByLabel('Model dimensions', { exact: true })).toHaveText('X 20 · Y 23.09 · Z 50 mm');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Parameters', exact: true }).click();
+  await expect(component).toBeVisible();
+  const [picker, upload] = await Promise.all([component.boundingBox(), input.locator('..').boundingBox()]);
+  expect(picker?.width).toBeGreaterThan(200);
+  expect(upload?.width).toBe(picker?.width);
+  expect(upload?.height).toBe(picker?.height);
+  await component.click();
+  await expect(page.getByRole('option', { name: 'Stamp', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(component).toBeFocused();
 });
 
 test('PET lower-module controls retain edits and honor presets', async ({ page }) => {
@@ -418,7 +459,8 @@ test('PET lower-module controls retain edits and honor presets', async ({ page }
   await expect(panel.getByText('Neck width (mm)', { exact: true })).toHaveCount(0);
   const module = panel.getByRole('combobox', { name: 'Select for Module', exact: true });
   await expect(module).toHaveText('None');
-  await page.getByRole('combobox', { name: 'Preset', exact: true }).selectOption({ label: 'Thin handle' });
+  await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
+  await page.getByRole('option', { name: 'Thin handle', exact: true }).click();
   await waitForModel(page);
   await expect(panel.getByText('Handle hole Ø (mm)', { exact: true })).toBeVisible();
   await expect(panel.getByText('Handle radius (mm)', { exact: true })).toBeVisible();
@@ -439,7 +481,8 @@ test('PET lower-module controls retain edits and honor presets', async ({ page }
   await page.getByRole('option', { name: 'Handle', exact: true }).click();
   await expect(hole).toHaveValue('27');
   await waitForModel(page);
-  await page.getByRole('combobox', { name: 'Preset', exact: true }).selectOption({ label: 'Dual opener (smaller)' });
+  await page.getByRole('combobox', { name: 'Preset', exact: true }).click();
+  await page.getByRole('option', { name: 'Dual opener (smaller)', exact: true }).click();
   await waitForModel(page);
   await expect(panel.getByText('Second opener size', { exact: true })).toBeVisible();
   await expect(panel.getByText('Second cap diameter (mm)', { exact: true })).toBeVisible();

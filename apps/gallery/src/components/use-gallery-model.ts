@@ -99,6 +99,11 @@ export const useGalleryModel = ({
         for (const [path, asset] of Object.entries(uploads)) {
           files[path] = asset.bytes;
         }
+        const artwork = uploads['yaa.svg'];
+        if (project.id === 'stamp' && variant.parameterGroup === 'brep' && artwork) {
+          const { readStampArtwork } = await import('#components/stamp-artwork.js');
+          files['lib/uploaded-artwork.json'] = readStampArtwork(artwork.bytes);
+        }
         const session = await createGallerySession(
           {
             kernel: variant.kernel,

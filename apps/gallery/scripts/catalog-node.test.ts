@@ -110,7 +110,7 @@ describe('gallery migration inventory', () => {
         label: 'Artwork (SVG)',
       },
     ]);
-    expect(stamp.project.components?.variantIds).toEqual(['openscad']);
+    expect(stamp.project.components?.variantIds).toEqual(['openscad', 'opencascade', 'replicad']);
     expect(Object.keys(files)).toContain('lib/svg-strokes.ts');
   });
 
