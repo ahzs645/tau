@@ -7,12 +7,16 @@ import { validateStepStructure, validateThreeMfStructure } from '#scripts/export
 import { readNodeCatalog } from '#scripts/catalog-node.js';
 import { readGalleryLocation } from '#sharing/location.js';
 
-const waitForModel = async (page: Page): Promise<void> => {
+const waitForPreview = async (page: Page): Promise<void> => {
   await expect(page.getByRole('img', { name: '3D model preview', exact: true })).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled({ timeout: 120_000 });
   await expect(page.getByRole('region', { name: 'Interactive model viewer' })).toHaveAttribute('aria-busy', 'false');
   await expect(page.getByLabel('Model dimensions', { exact: true })).toContainText('mm');
   await expect(page.getByRole('alert')).toHaveCount(0);
+};
+
+const waitForModel = async (page: Page): Promise<void> => {
+  await waitForPreview(page);
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled({ timeout: 120_000 });
 };
 
 test('static routes, searchable catalogue and legacy model links', async ({ page, request }, testInfo) => {
@@ -144,14 +148,43 @@ for (const model of [
 test('mobile layout keeps the viewer and parameter controls usable', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/openscad-bracket/');
-  await waitForModel(page);
+  await waitForPreview(page);
   await expect(page.getByRole('navigation', { name: 'Model panels' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Interactive model viewer' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const toolbar = page.locator('[data-slot="viewer-controls"]');
+  const cube = page.locator('.viewport-gizmo-cube');
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect
+    .poll(async () => {
+      const [barBounds, cubeBounds] = await Promise.all([toolbar.boundingBox(), cube.boundingBox()]);
+      return Boolean(
+        barBounds &&
+        cubeBounds &&
+        Math.abs(barBounds.x + barBounds.width / 2 - 160) <= 1 &&
+        cubeBounds.y + cubeBounds.height < barBounds.y,
+      );
+    })
+    .toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const actions = page.locator('header').getByRole('button', { name: 'Share & export' });
+  const sheet = page.getByRole('dialog', { name: 'Share & export' });
+  await actions.click();
+  await expect(sheet.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+  await expect(sheet.getByRole('textbox', { name: 'Share link' })).toHaveValue(/openscad-bracket/u);
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await page.screenshot({ path: testInfo.outputPath('model-mobile.png'), fullPage: true });
   await page.getByRole('button', { name: 'Parameters', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Model parameters' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reset parameters' })).toBeVisible();
+  await actions.click();
+  await sheet.getByRole('combobox', { name: 'Export format' }).selectOption('glb');
+  const download = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Export', exact: true }).click();
+  const exported = await download;
+  expect(exported.suggestedFilename()).toMatch(/\.glb$/u);
+  await page.keyboard.press('Escape');
+  await expect(actions).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('parameters-mobile.png'), fullPage: true });
   await page.getByRole('button', { name: '3D view', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Interactive model viewer' })).toBeVisible();

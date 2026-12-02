@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useSyncExternalStore } from 'react';
 import { Download, LayoutGrid } from 'lucide-react';
 import { Button } from '@taucad/ui/components/button';
 import { Heading } from '@taucad/ui/components/heading';
@@ -14,6 +14,20 @@ import { ShareDialog } from '#components/share-dialog.jsx';
 import { SourceDialog } from '#components/source-dialog.jsx';
 import { ThemeToggle } from '#components/theme.jsx';
 
+const compactLayout = '(width < 80rem)';
+const isCompact = (): boolean =>
+  typeof globalThis.matchMedia === 'function' && globalThis.matchMedia(compactLayout).matches;
+const subscribeToLayout = (notify: () => void): (() => void) => {
+  if (typeof globalThis.matchMedia !== 'function') {
+    return () => undefined;
+  }
+  const media = globalThis.matchMedia(compactLayout);
+  media.addEventListener('change', notify);
+  return () => {
+    media.removeEventListener('change', notify);
+  };
+};
+
 export const ProjectHeader = memo(
   ({
     project,
@@ -22,6 +36,7 @@ export const ProjectHeader = memo(
     files,
     shareUrl,
     hasUploads,
+    exportError,
     formats,
     selectedFormat,
     isBusy,
@@ -36,6 +51,7 @@ export const ProjectHeader = memo(
     readonly variantId: string;
     readonly files: GalleryFiles;
     readonly shareUrl: string;
+    readonly exportError?: string;
     readonly hasUploads: boolean;
     readonly formats: readonly GalleryExportFormat[];
     readonly selectedFormat?: GalleryExportFormat;
@@ -69,24 +85,62 @@ export const ProjectHeader = memo(
       },
       [project.variants, onSwitchVariant],
     );
+    const compact = useSyncExternalStore(subscribeToLayout, isCompact, () => false);
+    const exportControls = (
+      <div className='flex items-center gap-2'>
+        <label className='sr-only' htmlFor='gallery-export-format'>
+          Export format
+        </label>
+        <select
+          id='gallery-export-format'
+          value={selectedFormat ?? ''}
+          onChange={changeFormat}
+          className='gallery-select grow font-mono'
+          disabled={formats.length === 0 || isBusy || isExporting}
+        >
+          {formats.length > 0 ? (
+            formats.map((format) => (
+              <option key={format} value={format}>
+                {format === 'step' && isScad ? 'STEP (faceted)' : format.toUpperCase()}
+              </option>
+            ))
+          ) : (
+            <option value=''>Format</option>
+          )}
+        </select>
+        <Button size='touch' onClick={onExport} disabled={!isReady || isExporting || !selectedFormat}>
+          <Download aria-hidden />
+          {isExporting ? 'Exporting…' : 'Export'}
+        </Button>
+      </div>
+    );
     return (
-      <header className='flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
-        <div className='flex min-w-0 flex-1 items-center gap-3'>
-          <Button asChild variant='outline' size='icon-touch'>
+      <header className='flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-2'>
+        <div className='flex min-w-0 flex-1 items-center gap-2 max-sm:basis-full'>
+          <Button asChild variant='outline' size='icon'>
             <a href='/' onClick={backToGallery} aria-label='Back to gallery'>
               <LayoutGrid aria-hidden />
             </a>
           </Button>
-          <Heading level={1} variant='item' className='min-w-0'>
+          <Heading level={1} variant='item' className='min-w-0 flex-1'>
             {project.title}
           </Heading>
+          {compact ? (
+            <ShareDialog
+              title={project.title}
+              url={shareUrl}
+              hasUploads={hasUploads}
+              exportControls={exportControls}
+              exportError={exportError}
+            />
+          ) : null}
         </div>
         <div className='flex max-w-full flex-wrap items-center gap-2'>
           <ThemeToggle />
           <SourceDialog project={project} entry={variant?.entry} currentFiles={files} />
-          <ShareDialog title={project.title} url={shareUrl} hasUploads={hasUploads} />
+          {compact ? null : <ShareDialog title={project.title} url={shareUrl} hasUploads={hasUploads} />}
         </div>
-        <div className='flex w-full flex-wrap items-center justify-between gap-2'>
+        <div className='flex max-w-full flex-wrap items-center gap-2'>
           {project.variants.length > 1 ? (
             <div role='group' aria-label='Kernel variant' className='flex max-w-full flex-wrap gap-1'>
               {project.variants.map((item) => (
@@ -94,7 +148,7 @@ export const ProjectHeader = memo(
                   key={item.id}
                   data-variant={item.id}
                   variant={item.id === variantId ? 'secondary' : 'ghost'}
-                  size='touch'
+                  size='sm'
                   aria-pressed={item.id === variantId}
                   onClick={switchVariant}
                 >
@@ -106,32 +160,7 @@ export const ProjectHeader = memo(
           ) : (
             <span className='text-xs text-muted-foreground'>{variant?.label ?? '3D model'}</span>
           )}
-          <div className='flex items-center gap-2'>
-            <label className='sr-only' htmlFor='gallery-export-format'>
-              Export format
-            </label>
-            <select
-              id='gallery-export-format'
-              value={selectedFormat ?? ''}
-              onChange={changeFormat}
-              className='gallery-select font-mono'
-              disabled={formats.length === 0 || isBusy || isExporting}
-            >
-              {formats.length > 0 ? (
-                formats.map((format) => (
-                  <option key={format} value={format}>
-                    {format === 'step' && isScad ? 'STEP (faceted)' : format.toUpperCase()}
-                  </option>
-                ))
-              ) : (
-                <option value=''>Format</option>
-              )}
-            </select>
-            <Button size='touch' onClick={onExport} disabled={!isReady || isExporting || !selectedFormat}>
-              <Download aria-hidden />
-              {isExporting ? 'Exporting…' : 'Export'}
-            </Button>
-          </div>
+          {compact ? null : exportControls}
         </div>
       </header>
     );

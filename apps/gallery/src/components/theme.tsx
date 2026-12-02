@@ -63,7 +63,7 @@ export const ThemeToggle = (): React.JSX.Element => {
   return (
     <Button
       variant='outline'
-      size='icon-touch'
+      size='icon'
       onClick={cycle}
       aria-label={`Change theme, currently ${theme}`}
       title={`Theme: ${theme}`}

@@ -270,6 +270,7 @@ export const ProjectPage = ({
         formats={formats}
         selectedFormat={selectedFormat}
         isBusy={model.busy}
+        exportError={operationError}
         isExporting={exportingSource === exportSource.id}
         isReady={model.status === 'ready'}
         onFormatChange={setFormat}
