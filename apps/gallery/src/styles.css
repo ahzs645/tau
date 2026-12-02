@@ -106,9 +106,6 @@
     border-bottom: 0;
     @apply border-r;
   }
-  .gallery-filters > div {
-    flex-basis: 100%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
