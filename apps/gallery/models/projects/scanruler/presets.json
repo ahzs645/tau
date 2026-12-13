@@ -1,0 +1,14 @@
+[
+  {"name":"Side dovetail · M3 hex","parameters":{"layout":"side","entry":"front","mode":"slot","family":"iso"}},
+  {"name":"Rear dovetail · M3 heat-set","parameters":{"layout":"side","entry":"rear","mode":"heat"}},
+  {"name":"Side dovetail · fit test","parameters":{"layout":"side","job":"fit"}},
+  {"name":"Slide gauges · 0.15 / 0.20 / 0.25 mm","parameters":{"layout":"side","job":"gauge"}},
+  {"name":"Top dovetail · M3 square","parameters":{"layout":"split","family":"square"}},
+  {"name":"Top dovetail · fit test","parameters":{"layout":"split","job":"fit","family":"square"}},
+  {"name":"Handle arms · M3 heat-set","parameters":{"layout":"handles","mode":"heat"}},
+  {"name":"Handle arms · fit test","parameters":{"layout":"handles","mode":"heat","job":"fit"}},
+  {"name":"Face and end nut carriers","parameters":{"layout":"sockets","faceMode":"dove","endsMode":"dove"}},
+  {"name":"Nut carriers · fit test","parameters":{"layout":"sockets","faceMode":"dove","endsMode":"dove","job":"fit"}},
+  {"name":"Original Midfoot · snug support","parameters":{"layout":"original","job":"midfoot"}},
+  {"name":"Original Handle · hybrid tree","parameters":{"layout":"original","job":"handle"}}
+]

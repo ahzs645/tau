@@ -1,7 +1,7 @@
 /** Kernels selected by this gallery; public variant IDs retain the old URLs. */
-export type GalleryKernel = 'openscad' | 'openrscad' | 'opencascade' | 'replicad';
+export type GalleryKernel = 'openscad' | 'openrscad' | 'opencascade' | 'replicad' | 'manifold';
 
-export type GalleryVariantId = 'openscad' | 'opencascade' | 'replicad';
+export type GalleryVariantId = 'openscad' | 'opencascade' | 'replicad' | 'manifold';
 
 export type GalleryExportFormat = 'glb' | 'stl' | '3mf' | 'obj' | 'step' | 'svg' | 'dxf';
 
@@ -34,6 +34,7 @@ export type GalleryPreset = {
   readonly name: string;
   readonly description?: string;
   readonly parameters: Record<string, unknown>;
+  readonly openOnLoad?: boolean;
   /** Presets are authored against one schema and never migrate across kernels. */
   readonly variantIds: readonly GalleryVariantId[];
 };

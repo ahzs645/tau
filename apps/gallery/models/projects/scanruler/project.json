@@ -1,0 +1,17 @@
+{
+  "title": "ScanRuler",
+  "image": "preview.webp",
+  "entry": "scanruler.js",
+  "description": "Build a 160 mm split ruler, fit handle arms or change the original mounting pairs. Test a joint before printing the full plate.",
+  "category": "Tools",
+  "tags": ["scope:ui", "type:example", "layer:util", "measuring", "dovetail", "heat-set inserts", "nuts", "3MF", "P1S"],
+  "sourceUrl": "https://github.com/ahzs645/tau/tree/main/apps/gallery/models/projects/scanruler",
+  "variants": [
+    {
+      "id": "manifold",
+      "entry": "scanruler.js",
+      "exportFormats": ["3mf", "stl", "glb"],
+      "showPreviewLines": false
+    }
+  ]
+}

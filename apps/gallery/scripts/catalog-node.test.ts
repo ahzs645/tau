@@ -32,13 +32,14 @@ describe('gallery migration inventory', () => {
       'pulley-swing-bar',
       'replicad-tray',
       'saboteur-card-holder',
+      'scanruler',
       'stamp',
       'tray-scad',
       'vane-trap',
     ]);
     expect(catalogue.find(({ project }) => project.id === 'wham')?.project.hidden).toBe(true);
     expect(catalogue.filter(({ project }) => !project.hidden).flatMap(({ project }) => project.variants)).toHaveLength(
-      45,
+      46,
     );
   });
 

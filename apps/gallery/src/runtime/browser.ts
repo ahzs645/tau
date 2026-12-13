@@ -3,7 +3,7 @@ import { createWebWorkerClientOptions } from '@taucad/runtime/transport/web';
 import { createGallerySessionWithClient } from '#runtime/session.js';
 import type { GalleryKernel, GallerySession, GallerySessionInput, GallerySessionOptions } from '#runtime/types.js';
 
-const createWorker = (kernel: GalleryKernel): Worker => {
+const createWorker = (kernel: Exclude<GalleryKernel, 'manifold'>): Worker => {
   switch (kernel) {
     case 'openscad': {
       return new Worker(new URL('workers/openscad.worker.ts', import.meta.url), { type: 'module' });
@@ -25,7 +25,15 @@ export const createGallerySession = async (
   input: GallerySessionInput,
   options?: GallerySessionOptions,
 ): Promise<GallerySession> => {
-  const makeClient = (kernel: GalleryKernel) => {
+  if (input.kernel === 'manifold') {
+    const { createManifoldSession } = await import('#runtime/manifold.js');
+    return createManifoldSession(
+      input,
+      options,
+      () => new Worker(new URL('workers/manifold.worker.ts', import.meta.url), { type: 'module' }),
+    );
+  }
+  const makeClient = (kernel: Exclude<GalleryKernel, 'manifold'>) => {
     const client = createRuntimeClient(
       createWebWorkerClientOptions({
         createWorker: () => createWorker(kernel),

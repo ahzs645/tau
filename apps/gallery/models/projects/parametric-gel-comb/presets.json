@@ -1,0 +1,26 @@
+[
+  {
+    "name": "22 teeth (5 mm wide, 2 mm gap)",
+    "openOnLoad": true,
+    "parameters": {
+      "tooth_count": 22,
+      "tooth_width": 5,
+      "tooth_gap": 2,
+      "bar_height": 11,
+      "bar_thickness": 1.25,
+      "front_ridge_thickness": 0.75,
+      "slot_center_y": 6
+    },
+    "parametersByGroup": {
+      "brep": {
+        "toothCount": 22,
+        "toothWidth": 5,
+        "toothGap": 2,
+        "barHeight": 11,
+        "barThickness": 1.25,
+        "frontRidgeThickness": 0.75,
+        "slotCenterY": 6
+      }
+    }
+  }
+]

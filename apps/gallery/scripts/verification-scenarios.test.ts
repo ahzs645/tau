@@ -7,7 +7,7 @@ describe('public gallery verification coverage', () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
     const variants = catalogue.flatMap(({ project }) => project.variants.map((variant) => ({ project, variant })));
-    expect(variants).toHaveLength(45);
+    expect(variants).toHaveLength(46);
     for (const { project, variant } of variants) {
       expect(verificationScenarios(project, variant, false)).toEqual([{ name: 'defaults' }]);
     }
@@ -17,7 +17,7 @@ describe('public gallery verification coverage', () => {
   it('should exercise every authored public preset on its default variant without duplicating special cases', async () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
-    expect(catalogue.flatMap(({ project }) => project.presets)).toHaveLength(51);
+    expect(catalogue.flatMap(({ project }) => project.presets)).toHaveLength(65);
     for (const { project } of catalogue) {
       for (const variant of project.variants) {
         const scenarios = verificationScenarios(project, variant, true);
@@ -31,7 +31,9 @@ describe('public gallery verification coverage', () => {
           continue;
         }
         for (const preset of project.presets) {
-          if (project.id === 'bottle-separator') {
+          if (!preset.variantIds.includes(variant.id)) {
+            expect(scenarios.some(({ name }) => name === preset.id)).toBe(false);
+          } else if (project.id === 'bottle-separator') {
             expect(scenarios.filter(({ name }) => name.startsWith(`${preset.id}-`))).toHaveLength(2);
             expect(scenarios.find(({ name }) => name === `${preset.id}-standard`)?.parameters).toEqual({
               ...preset.parameters,
@@ -46,7 +48,7 @@ describe('public gallery verification coverage', () => {
     }
   });
 
-  it('should require all 126 public cases and 506 positive export requests for the full command', async () => {
+  it('should require all 142 public cases and 558 positive export requests for the full command', async () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
     const cases = catalogue.flatMap(({ project }) =>
@@ -55,7 +57,7 @@ describe('public gallery verification coverage', () => {
       ),
     );
     const staticCount = catalogue.filter(({ project }) => project.mode === 'static').length;
-    expect(cases.length + staticCount).toBe(126);
+    expect(cases.length + staticCount).toBe(142);
     const rejections = cases.filter(({ scenario }) => scenario.expectedError !== undefined);
     expect(rejections.map(({ project, scenario }) => `${project.id}/${scenario.name}`).sort()).toEqual([
       'bottle-separator/bed-too-small',
@@ -69,12 +71,12 @@ describe('public gallery verification coverage', () => {
     );
     expect(keyguardRejection?.scenario.parameters?.['generate']).toBe('keyguard frame');
     expect(keyguardRejection?.scenario.parameters?.['have_a_keyguard_frame']).toBe('no');
-    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(121);
+    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(137);
     expect(staticCount).toBe(1);
     const exports = cases
       .filter(({ scenario }) => scenario.expectedError === undefined)
       .flatMap(({ variant }) => variant.exportFormats.filter((format) => format !== 'svg' && format !== 'dxf'));
-    expect(exports).toHaveLength(506);
+    expect(exports).toHaveLength(558);
     expect(
       Object.fromEntries(
         ['glb', 'stl', 'step', '3mf', 'obj'].map((format) => [
@@ -83,12 +85,12 @@ describe('public gallery verification coverage', () => {
         ]),
       ),
     ).toEqual({
-      glb: 121,
-      stl: 112,
-      step: 112,
-      '3mf': 106,
+      glb: 137,
+      stl: 128,
+      step: 115,
+      '3mf': 122,
       // eslint-disable-next-line id-denylist -- Wavefront OBJ is a public export format key.
-      obj: 55,
+      obj: 56,
     });
     expect(cases.filter(({ scenario }) => scenario.expectedComponents !== undefined)).toHaveLength(12);
     expect(

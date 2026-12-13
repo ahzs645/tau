@@ -41,7 +41,7 @@ test('static routes, searchable catalogue and legacy model links', async ({ page
   const response = await page.goto('/');
   expect(response?.headers()['cross-origin-opener-policy']).toBeUndefined();
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(false);
-  await expect(page.getByRole('link', { name: /^Open /u })).toHaveCount(21);
+  await expect(page.getByRole('link', { name: /^Open /u })).toHaveCount(22);
   await page.screenshot({ path: testInfo.outputPath('gallery-desktop.png'), fullPage: true });
   await page.getByRole('searchbox', { name: 'Search gallery' }).fill('bottle separator');
   await expect(page.getByRole('link', { name: /^Open /u })).toHaveCount(1);
@@ -50,7 +50,7 @@ test('static routes, searchable catalogue and legacy model links', async ({ page
   const metadata = await request.get('/build-meta.json');
   expect(metadata.ok()).toBe(true);
   const build: unknown = await metadata.json();
-  expect(build).toMatchObject({ application: '@taucad/gallery', publicProjects: 21 });
+  expect(build).toMatchObject({ application: '@taucad/gallery', publicProjects: 22 });
   const cname = await request.get('/CNAME');
   const hostname = await cname.text();
   expect(hostname.trim()).toBe('3dd.ahmadjalil.com');
@@ -209,14 +209,12 @@ test('mobile layout keeps the viewer and parameter controls usable', async ({ pa
   await expect(page.getByRole('region', { name: 'Interactive model viewer' })).toBeVisible();
 });
 
-test('mobile Parameters fills the viewport and exposes a preset even without an authored collection', async ({
-  page,
-}) => {
+test('mobile Parameters fills the viewport and opens the 22-tooth comb preset', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/parametric-gel-comb/');
   await page.getByRole('button', { name: 'Parameters', exact: true }).click();
   const pane = page.getByRole('complementary', { name: 'Model parameters' });
-  await expect(pane.getByRole('combobox', { name: 'Preset' })).toHaveText('Default');
+  await expect(pane.getByRole('combobox', { name: 'Preset' })).toHaveText('22 teeth (5 mm wide, 2 mm gap)');
   await expect(pane.getByText(/^Customizable gel comb/u)).toHaveCount(0);
   const list = pane.locator('[data-slot="pane-virtual-list"]').first();
   await expect(list.getByRole('listitem').first()).toBeVisible({ timeout: 120_000 });
@@ -597,4 +595,39 @@ test('PET lower-module controls retain edits and honor presets', async ({ page }
   await expect(panel.getByText('Module spacing (mm)', { exact: true })).toBeVisible();
   await expect(panel.getByText('Neck width (mm)', { exact: true })).toBeVisible();
   await expect(panel.getByText('Handle hole Ø (mm)', { exact: true })).toHaveCount(0);
+});
+
+test('ScanRuler mobile plate follows the job and excludes inspection hardware', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/scanruler/');
+  await waitForPreview(page);
+  await page.getByRole('button', { name: 'Parameters', exact: true }).click();
+  const preset = page.getByRole('combobox', { name: 'Preset', exact: true });
+  await expect(preset).toHaveText('Side dovetail · M3 hex');
+  await page.getByRole('combobox', { name: 'Groove opening', exact: true }).selectOption('rear');
+  await page.getByRole('combobox', { name: 'Nut standard', exact: true }).selectOption('custom');
+  await expect(page.getByLabel('Across flats (mm)')).toHaveValue('5.5');
+  await preset.click();
+  await page.getByRole('option', { name: 'Handle arms · fit test', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Inspect', exact: true }).selectOption('section');
+  await page.getByRole('button', { name: 'Share & export' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share & export' });
+  const plate = sheet.getByRole('combobox', { name: 'Plate preset' });
+  await expect(plate).toHaveText('P1S · Handle arms · Fit test', { timeout: 90_000 });
+  const download = async () => {
+    const pending = page.waitForEvent('download');
+    await sheet.getByRole('button', { name: 'Export', exact: true }).click();
+    const file = await pending;
+    return unzipSync(new Uint8Array(await readFile(await file.path())));
+  };
+  const archive = await download();
+  expect(strFromU8(archive['Metadata/project_settings.config']!)).toContain('normal(manual)');
+  const mesh = strFromU8(archive['3D/3dmodel.model']!);
+  expect(mesh.match(/<item /gu)).toHaveLength(2);
+  expect(mesh).toContain('paint_supports="4"');
+  await plate.click();
+  await page.getByRole('option', { name: 'Geometry only' }).click();
+  const plain = await download();
+  expect(plain['Metadata/project_settings.config']).toBeUndefined();
+  expect(strFromU8(plain['3D/3dmodel.model']!)).not.toContain('paint_supports');
 });

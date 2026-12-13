@@ -3,7 +3,7 @@ import type { ParameterManifest } from '@taucad/parameters';
 import type { Artifact, KernelIssue } from '@taucad/runtime/types';
 
 /** Explicit engine selection. Preserved OpenSCAD sources use the original classic engine. */
-export type GalleryKernel = 'openscad' | 'openrscad' | 'opencascade' | 'replicad';
+export type GalleryKernel = 'openscad' | 'openrscad' | 'opencascade' | 'replicad' | 'manifold';
 
 export type GalleryExportFormat = 'glb' | 'stl' | '3mf' | 'obj' | 'step' | 'svg' | 'dxf';
 
@@ -34,7 +34,7 @@ export type GallerySessionOptions = Readonly<{
   onProgress?: (progress: { phase: string; detail?: Record<string, unknown> }) => void;
 }>;
 
-export type GalleryOperationOptions = Readonly<{ signal?: AbortSignal }>;
+export type GalleryOperationOptions = Readonly<{ signal?: AbortSignal; optimizedPlate?: boolean }>;
 
 export type GalleryStaticOptions = GalleryOperationOptions &
   Readonly<{
@@ -42,8 +42,18 @@ export type GalleryStaticOptions = GalleryOperationOptions &
     coordinateSystem?: 'y-up' | 'z-up';
   }>;
 
+export type GalleryControl = Readonly<{
+  key: string;
+  label: string;
+  options?: ReadonlyArray<{ value: string | number | boolean; label: string }>;
+  min?: number;
+  max?: number;
+}>;
+export type GalleryPlate = Readonly<{ name: string; summary: string }>;
+
 /** Admitted parameter metadata is available before geometry and remains stable for the source revision. */
 export type GalleryParameterDescription = Readonly<{
+  controls?: (parameters: Readonly<Record<string, unknown>>) => readonly GalleryControl[];
   jsonSchema: JSONSchema7 | undefined;
   parameterManifest: ParameterManifest | undefined;
   defaultParameters: Readonly<Record<string, unknown>>;
@@ -51,6 +61,8 @@ export type GalleryParameterDescription = Readonly<{
 
 export type GalleryRenderResult = GalleryParameterDescription &
   Readonly<{
+    plate?: GalleryPlate;
+    details?: readonly string[];
     artifact: Artifact;
     artifactHash: string;
     parameters: Record<string, unknown>;

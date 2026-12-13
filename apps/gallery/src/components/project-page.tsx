@@ -37,23 +37,28 @@ export const ProjectPage = ({
   const variantId = variant?.id ?? 'static';
   const parameterKey = variant?.parameterGroup ?? variantId;
   const identity = `${project.id}:${variantId}`;
-  const parameters = useMemo(
-    () =>
-      route.hasParameters && !route.parameterError
-        ? route.parameters
-        : variantId === project.defaultVariantId
-          ? project.initialParameters
-          : emptyParameters,
-    [variantId, project, route.parameters, route.hasParameters, route.parameterError],
+  // Opening presets only apply to fresh visits. Legacy links can carry an explicit empty override.
+  const openingParameters = useCallback(
+    (id: GalleryVariantId | 'static') => {
+      const preset = project.presets.find((item) => item.openOnLoad && id !== 'static' && item.variantIds.includes(id));
+      return preset?.parameters ?? (id === project.defaultVariantId ? project.initialParameters : emptyParameters);
+    },
+    [project],
   );
+  const parameters = route.hasParameters && !route.parameterError ? route.parameters : openingParameters(variantId);
   const rememberedParameters = useRef(new Map<string, Record<string, unknown>>());
   const [uploadsByVariant, setUploadsByVariant] = useState<Readonly<Record<string, UploadedAssets>>>({});
   const uploads = uploadsByVariant[parameterKey] ?? noUploads;
   const [mobilePane, setMobilePane] = useState<'3d' | 'parameters'>('3d');
   const [retry, setRetry] = useState(0);
   const [operationError, setOperationError] = useState<string>();
-  const [format, setFormat] = useState('stl');
+  const [format, setFormat] = useState(variant?.exportFormats[0] === '3mf' ? '3mf' : 'stl');
   const [platePreset, setPlatePreset] = useState<PlatePreset>();
+  const [useBuiltIn, setUseBuiltIn] = useState(true);
+  const changePlate = useCallback((preset: PlatePreset | undefined, builtIn = false) => {
+    setPlatePreset(preset);
+    setUseBuiltIn(builtIn);
+  }, []);
   const model = useGalleryModel({
     project,
     variant,
@@ -66,6 +71,7 @@ export const ProjectPage = ({
     () => ({
       id: Symbol(identity),
       platePreset,
+      useBuiltIn,
       parameters,
       uploads,
       retry,
@@ -73,7 +79,7 @@ export const ProjectPage = ({
       result: model.result,
       status: model.status,
     }),
-    [identity, platePreset, parameters, uploads, retry, model.session, model.result, model.status],
+    [identity, platePreset, useBuiltIn, parameters, uploads, retry, model.session, model.result, model.status],
   );
   const [exportingSource, setExportingSource] = useState<symbol>();
   const activeExport = useRef<{
@@ -113,12 +119,7 @@ export const ProjectPage = ({
   const changeParameters = useCallback(
     (next: Record<string, unknown>, base: Record<string, unknown>) => {
       const latest = readGalleryLocation(new URL(globalThis.location.href));
-      const current =
-        latest.hasParameters && !latest.parameterError
-          ? latest.parameters
-          : variantId === project.defaultVariantId
-            ? project.initialParameters
-            : emptyParameters;
+      const current = latest.hasParameters && !latest.parameterError ? latest.parameters : openingParameters(variantId);
       const description = model.parameterDescription;
       const canonical = description ? resolveGalleryParameters(description.defaultParameters, current) : current;
       replaceParameters(
@@ -129,17 +130,14 @@ export const ProjectPage = ({
         ),
       );
     },
-    [project, variantId, replaceParameters, model.parameterDescription],
+    [openingParameters, variantId, replaceParameters, model.parameterDescription],
   );
 
   const switchVariant = useCallback(
     (nextVariant: GalleryVariantId, preset?: Record<string, unknown>) => {
       rememberedParameters.current.set(parameterKey, parameters);
       const nextKey = project.variants.find((item) => item.id === nextVariant)?.parameterGroup ?? nextVariant;
-      const next =
-        preset ??
-        rememberedParameters.current.get(nextKey) ??
-        (nextVariant === project.defaultVariantId ? project.initialParameters : emptyParameters);
+      const next = preset ?? rememberedParameters.current.get(nextKey) ?? openingParameters(nextVariant);
       navigate(
         modelUrl(project.id, {
           base: new URL(globalThis.location.href),
@@ -149,7 +147,7 @@ export const ProjectPage = ({
       );
       setOperationError(undefined);
     },
-    [project, parameterKey, parameters],
+    [project, parameterKey, parameters, openingParameters],
   );
 
   const upload = useCallback(
@@ -203,7 +201,10 @@ export const ProjectPage = ({
     const isCurrent = (): boolean => activeExport.current === attempt && !attempt.controller.signal.aborted;
     try {
       if (model.session) {
-        let files = await model.session.export(selectedFormat, { signal: attempt.controller.signal });
+        let files = await model.session.export(selectedFormat, {
+          signal: attempt.controller.signal,
+          optimizedPlate: exportSource.useBuiltIn,
+        });
         // Runtime exports pin an evaluation; an edit must not deliver that older model after it finishes.
         if (!isCurrent()) {
           return;
@@ -289,7 +290,8 @@ export const ProjectPage = ({
         isExporting={exportingSource === exportSource.id}
         isReady={model.status === 'ready'}
         platePreset={platePreset}
-        onPlateChange={setPlatePreset}
+        builtIn={model.result?.plate ? { ...model.result.plate, active: useBuiltIn } : undefined}
+        onPlateChange={changePlate}
         onFormatChange={setFormat}
         onExport={exportModel}
         onSwitchVariant={switchVariant}
@@ -327,6 +329,7 @@ export const ProjectPage = ({
               variant={variant}
               parameters={parameters}
               parameterDescription={model.parameterDescription}
+              details={model.status === 'ready' ? model.result?.details : undefined}
               files={model.files}
               uploads={uploads}
               onChange={changeParameters}

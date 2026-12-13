@@ -163,10 +163,12 @@ const readLibrary = () => {
 /** Named plate setups are shared on this device. Applying one is explicit in every new pane. */
 export function PlatePresets({
   value,
+  builtIn,
   onChange,
 }: {
+  readonly builtIn?: { readonly name: string; readonly summary: string; readonly active: boolean };
   readonly value: PlatePreset | undefined;
-  readonly onChange: (next: PlatePreset | undefined) => void;
+  readonly onChange: (next: PlatePreset | undefined, useBuiltIn?: boolean) => void;
 }): React.JSX.Element {
   const [library, setLibrary] = useState(readLibrary);
   const [saving, setSaving] = useState(false);
@@ -197,15 +199,19 @@ export function PlatePresets({
       </div>
       <Select
         size='md'
-        value={value ? 'saved:' + value.name : 'none:'}
+        value={builtIn?.active ? 'builtin:' : value ? 'saved:' + value.name : 'none:'}
         onValueChange={(name) => {
-          onChange(options.find((preset) => 'saved:' + preset.name === name));
+          onChange(
+            options.find((preset) => 'saved:' + preset.name === name),
+            name === 'builtin:',
+          );
         }}
       >
         <SelectTrigger className='w-full min-w-0 pointer-coarse:h-11' aria-label='Plate preset'>
           <SelectValue placeholder='Geometry only' />
         </SelectTrigger>
         <SelectContent>
+          {builtIn ? <SelectItem value='builtin:'>{builtIn.name}</SelectItem> : null}
           <SelectItem value='none:'>Geometry only</SelectItem>
           {options.map(({ name }) => (
             <SelectItem key={name} value={'saved:' + name}>
@@ -214,6 +220,7 @@ export function PlatePresets({
           ))}
         </SelectContent>
       </Select>
+      {builtIn?.active ? <p className='text-xs text-muted-foreground'>{builtIn.summary}</p> : null}
       {library.error ? (
         <p role='alert' className='text-xs text-destructive'>
           {library.error}

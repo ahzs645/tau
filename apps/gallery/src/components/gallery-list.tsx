@@ -17,7 +17,9 @@ const kernelLabel = (kernel: string): string =>
       ? 'OpenCASCADE'
       : kernel === 'replicad'
         ? 'Replicad'
-        : kernel;
+        : kernel === 'manifold'
+          ? 'Manifold'
+          : kernel;
 const projectKernels = (project: GalleryProject): string[] => [
   ...new Set(project.variants.map((variant) => variant.kernel)),
 ];

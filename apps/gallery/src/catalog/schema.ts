@@ -8,8 +8,8 @@ import type {
   GalleryVariantId,
 } from '#catalog/types.js';
 
-const variantIdSchema = z.enum(['openscad', 'opencascade', 'replicad']);
-const runtimeKernelSchema = z.enum(['openscad', 'openrscad', 'opencascade', 'replicad']);
+const variantIdSchema = z.enum(['openscad', 'opencascade', 'replicad', 'manifold']);
+const runtimeKernelSchema = z.enum(['openscad', 'openrscad', 'opencascade', 'replicad', 'manifold']);
 const exportFormatSchema = z.enum(['glb', 'stl', '3mf', 'obj', 'step', 'svg', 'dxf']);
 const parameterRecordSchema = z.record(z.string(), z.unknown());
 const relativePathSchema = z
@@ -98,6 +98,8 @@ const presetsSchema = z.array(
     name: z.string().min(1),
     description: z.string().optional(),
     parameters: parameterRecordSchema,
+    openOnLoad: z.boolean().optional(),
+    parametersByGroup: z.record(z.string(), parameterRecordSchema).optional(),
   }),
 );
 
@@ -112,12 +114,19 @@ type ProjectDefinitionInput = {
   readonly resourceUrl: (path: string) => string;
 };
 
-const labels = { openscad: 'OpenSCAD', opencascade: 'OpenCASCADE', replicad: 'Replicad' } as const;
-const shortLabels = { openscad: 'SCAD', opencascade: 'OCCT', replicad: 'Replicad' } as const;
-const kernels = { openscad: 'openscad', opencascade: 'opencascade', replicad: 'replicad' } as const satisfies Record<
-  GalleryVariantId,
-  GalleryKernel
->;
+const labels = {
+  openscad: 'OpenSCAD',
+  opencascade: 'OpenCASCADE',
+  replicad: 'Replicad',
+  manifold: 'Manifold',
+} as const;
+const shortLabels = { openscad: 'SCAD', opencascade: 'OCCT', replicad: 'Replicad', manifold: 'Manifold' } as const;
+const kernels = {
+  openscad: 'openscad',
+  opencascade: 'opencascade',
+  replicad: 'replicad',
+  manifold: 'manifold',
+} as const satisfies Record<GalleryVariantId, GalleryKernel>;
 const meshFormats = ['glb', 'stl', '3mf', 'obj', 'step'] as const satisfies readonly GalleryExportFormat[];
 const solidFormats = ['glb', 'stl', '3mf', 'step'] as const satisfies readonly GalleryExportFormat[];
 const originalCommit = '996774cc25a147c085fbdcc47a4a89cc0dfe701f';
@@ -198,12 +207,29 @@ const presentationFor = (
   };
 };
 
-const presetsFor = (input: unknown, id: string, variantIds: GalleryVariantId[]): GalleryProject['presets'] => {
+const presetsFor = (
+  { presets: input, id }: Pick<ProjectDefinitionInput, 'presets' | 'id'>,
+  variants: readonly GalleryVariant[],
+  variantIds: GalleryVariantId[],
+): GalleryProject['presets'] => {
   const parsed = presetsSchema.safeParse(input ?? []);
   if (!parsed.success) {
     throw new Error(`Invalid gallery presets ${id}: ${z.prettifyError(parsed.error)}`);
   }
-  return parsed.data.map((preset, index) => ({ id: `preset-${index + 1}`, ...preset, variantIds }));
+  if (parsed.data.filter((preset) => preset.openOnLoad).length > 1) {
+    throw new Error('Only one preset can open on load for ' + id);
+  }
+  return parsed.data.flatMap(({ parametersByGroup, ...preset }, index) => {
+    const presetId = 'preset-' + String(index + 1);
+    const overrides = Object.entries(parametersByGroup ?? {}).map(([group, parameters]) => {
+      const ids = variants.filter((item) => item.parameterGroup === group).map((item) => item.id);
+      if (ids.length === 0 || ids.some((item) => variantIds.includes(item))) {
+        throw new Error('Invalid alternate preset group ' + group + ' for ' + id);
+      }
+      return { ...preset, id: presetId + '-' + group, parameters, variantIds: ids };
+    });
+    return [{ id: presetId, ...preset, variantIds }, ...overrides];
+  });
 };
 
 /** Validate author-owned metadata and derive a host-independent catalogue entry. */
@@ -287,8 +313,8 @@ export const parseProjectDefinition = (input: ProjectDefinitionInput): GalleryPr
     variants,
     initialParameters: metadata.initialParameters ?? {},
     presets: presetsFor(
-      input.presets,
-      input.id,
+      input,
+      variants,
       defaultGroup
         ? variants.filter((variant) => variant.parameterGroup === defaultGroup).map((variant) => variant.id)
         : defaultIds,

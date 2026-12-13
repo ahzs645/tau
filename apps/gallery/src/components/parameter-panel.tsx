@@ -14,6 +14,7 @@ import type {
   GalleryVariantId,
 } from '#catalog/types.js';
 import type { GalleryParameterDescription } from '#runtime.js';
+import { ModelControls } from '#components/model-controls.jsx';
 import { ParameterPresets } from '#components/parameter-presets.jsx';
 import type { UploadedAsset, UploadedAssets } from '#components/use-gallery-model.js';
 import { errorMessage } from '#components/download.js';
@@ -168,6 +169,7 @@ export const ParameterPanel = ({
   variant,
   parameters,
   parameterDescription,
+  details,
   files,
   uploads,
   onChange,
@@ -180,6 +182,7 @@ export const ParameterPanel = ({
   readonly variant?: GalleryVariant;
   readonly parameters: Record<string, unknown>;
   readonly parameterDescription?: GalleryParameterDescription;
+  readonly details?: readonly string[];
   readonly files: GalleryFiles;
   readonly uploads: UploadedAssets;
   readonly onChange: (next: Record<string, unknown>, base: Record<string, unknown>) => void;
@@ -253,7 +256,14 @@ export const ParameterPanel = ({
           />
         ))}
       </div>
-      {presentation?.jsonSchema && parameterDescription?.parameterManifest ? (
+      {parameterDescription?.controls && presentation ? (
+        <ModelControls
+          controls={parameterDescription.controls}
+          parameters={presentation.parameters}
+          onReplace={onReplace}
+          details={details}
+        />
+      ) : presentation?.jsonSchema && parameterDescription?.parameterManifest ? (
         <div className='gallery-parameter-fields flex min-h-36 w-full flex-1 flex-col'>
           <Parameters
             className='min-h-0 flex-1'

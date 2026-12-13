@@ -46,6 +46,7 @@ export const ProjectHeader = memo(
     isExporting,
     isReady,
     platePreset,
+    builtIn,
     onPlateChange,
     onFormatChange,
     onExport,
@@ -64,7 +65,8 @@ export const ProjectHeader = memo(
     readonly isExporting: boolean;
     readonly isReady: boolean;
     readonly platePreset: PlatePreset | undefined;
-    readonly onPlateChange: (preset: PlatePreset | undefined) => void;
+    readonly builtIn?: { readonly name: string; readonly summary: string; readonly active: boolean };
+    readonly onPlateChange: (preset: PlatePreset | undefined, useBuiltIn?: boolean) => void;
     readonly onFormatChange: (format: string) => void;
     readonly onExport: () => Promise<void>;
     readonly onSwitchVariant: (variant: GalleryVariantId) => void;
@@ -94,7 +96,9 @@ export const ProjectHeader = memo(
     );
     const compact = useSyncExternalStore(subscribeToLayout, isCompact, () => false);
     const plateControls =
-      selectedFormat === '3mf' ? <PlatePresets value={platePreset} onChange={onPlateChange} /> : undefined;
+      selectedFormat === '3mf' ? (
+        <PlatePresets builtIn={builtIn} value={platePreset} onChange={onPlateChange} />
+      ) : undefined;
     const exportControls = (
       <div className='grid w-full grid-cols-2 items-center gap-2 xl:w-58'>
         <label className='sr-only' htmlFor='gallery-export-format'>
@@ -181,7 +185,9 @@ export const ProjectHeader = memo(
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant='outline' size='sm' disabled={isExporting} aria-label='Plate preset'>
-                  <span className='max-w-44 truncate'>{platePreset?.name ?? 'Plate preset'}</span>
+                  <span className='max-w-44 truncate'>
+                    {builtIn?.active ? builtIn.name : (platePreset?.name ?? 'Plate preset')}
+                  </span>
                 </Button>
               </DialogTrigger>
               <DialogContent>

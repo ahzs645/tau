@@ -57,7 +57,7 @@ export function ParameterPresets({
   const [problem, setProblem] = useState('');
   const initial = variant.id === project.defaultVariantId ? project.initialParameters : {};
   const builtIn = project.presets.filter((preset) => preset.variantIds.includes(variant.id));
-  const other = project.presets.filter((preset) => !preset.variantIds.includes(variant.id));
+  const other = project.presets.filter((preset) => !builtIn.some((item) => item.name === preset.name));
   const personal = useMemo(
     () =>
       saved.map((entry) => ({
