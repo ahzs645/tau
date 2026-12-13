@@ -1,3 +1,5 @@
+import type { PlatePreset } from '@taucad/publish-ui/components/print/plate-preset';
+import { PlatePresets } from '@taucad/publish-ui/components/print/plate-presets';
 import { useModelAvailability } from '#hooks/use-project-availability.js';
 import { ProjectSyncPlaceholder } from '#routes/w.$workspace.$project/project-sync-placeholder.js';
 import { recordMemoryBreadcrumb } from '#lib/memory-kill-signal.js';
@@ -514,7 +516,13 @@ function useProjectExportPreferences(): ReturnType<typeof useExportPreferences> 
  * @param input - Whether this profile may only download.
  * @returns The source.
  */
-function useProjectExportSource({ downloadOnly }: { readonly downloadOnly: boolean }): ExportSource {
+function useProjectExportSource({
+  downloadOnly,
+  platePreset,
+}: {
+  readonly downloadOnly: boolean;
+  readonly platePreset: PlatePreset | undefined;
+}): ExportSource {
   const { geometryUnits, parameterService, projectRef, entriesRecord } = useProject();
   const fileManager = useFileManager();
   const projectName = useSelector(projectRef, (state) => state.context.project?.name) ?? 'model';
@@ -603,7 +611,11 @@ function useProjectExportSource({ downloadOnly }: { readonly downloadOnly: boole
               continue;
             }
 
-            const files = [...result.files];
+            let files = [...result.files];
+            if (format === '3mf' && platePreset) {
+              const { applyPlatePreset } = await import('@taucad/publish-ui/components/print/plate-project');
+              files = applyPlatePreset(files, platePreset);
+            }
 
             if (download) {
               downloadQueue.push({ format, files });
@@ -617,7 +629,10 @@ function useProjectExportSource({ downloadOnly }: { readonly downloadOnly: boole
             }
 
             succeeded.push(format);
-          } catch {
+          } catch (error) {
+            if (format === '3mf' && platePreset && formats.length === 1) {
+              throw error;
+            }
             failed.push(format);
           }
         }
@@ -634,7 +649,7 @@ function useProjectExportSource({ downloadOnly }: { readonly downloadOnly: boole
         projectRef.send({ type: 'releaseGeometryUnit', claimId });
       }
     },
-    [entriesRecord, fileManager, geometryUnits, parameterService, projectName, projectRef],
+    [entriesRecord, fileManager, geometryUnits, parameterService, platePreset, projectName, projectRef],
   );
 
   return useMemo(
@@ -673,13 +688,17 @@ function ConverterPanelBodyContent({
   readonly downloadOnly?: boolean;
   readonly isShown?: boolean;
 } = {}): ReactElement {
-  const source = useProjectExportSource({ downloadOnly });
+  const [platePreset, setPlatePreset] = useState<PlatePreset>();
+  const source = useProjectExportSource({ downloadOnly, platePreset });
   const sources = useMemo(() => ({ export: source }), [source]);
   return (
     <ProjectWorkbenchPanesHost sources={sources}>
       {/* Mounted while the pane is shown, so its ref reports the pane opening to the product tour. */}
       {isShown ? <span hidden ref={reportExportOpened} /> : null}
-      <ExportPane isShown={isShown} />
+      <ExportPane
+        isShown={isShown}
+        formatControls={{ '3mf': <PlatePresets value={platePreset} onChange={setPlatePreset} /> }}
+      />
     </ProjectWorkbenchPanesHost>
   );
 }

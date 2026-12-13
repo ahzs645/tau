@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { expect, test } from 'playwright/test';
 import type { Locator, Page } from 'playwright/test';
 import { measureGlb } from '#scripts/measure-glb.js';
@@ -206,6 +207,110 @@ test('mobile layout keeps the viewer and parameter controls usable', async ({ pa
   await page.screenshot({ path: testInfo.outputPath('parameters-mobile.png'), fullPage: true });
   await page.getByRole('button', { name: '3D view', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Interactive model viewer' })).toBeVisible();
+});
+
+test('mobile Parameters fills the viewport and exposes a preset even without an authored collection', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/parametric-gel-comb/');
+  await page.getByRole('button', { name: 'Parameters', exact: true }).click();
+  const pane = page.getByRole('complementary', { name: 'Model parameters' });
+  await expect(pane.getByRole('combobox', { name: 'Preset' })).toHaveText('Default');
+  await expect(pane.getByText(/^Customizable gel comb/u)).toHaveCount(0);
+  const list = pane.locator('[data-slot="pane-virtual-list"]').first();
+  await expect(list.getByRole('listitem').first()).toBeVisible({ timeout: 120_000 });
+  const tabs = page.getByRole('navigation', { name: 'Model panels' });
+  const expectFit = async (width: number, height: number): Promise<void> => {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(async () => {
+        const [fields, bar] = await Promise.all([list.boundingBox(), tabs.boundingBox()]);
+        return Boolean(
+          fields &&
+          bar &&
+          fields.x === 0 &&
+          fields.width === width &&
+          fields.height > 0 &&
+          Math.abs(fields.y + fields.height - bar.y) <= 1,
+        );
+      })
+      .toBe(true);
+  };
+  await expectFit(390, 844);
+  await expectFit(740, 360);
+  await expectFit(320, 740);
+  const scroller = list.locator('[data-virtuoso-scroller]');
+  await scroller.evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+  });
+  await expect.poll(async () => scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await expect(tabs).toBeInViewport();
+});
+
+test('mobile parameter presets survive a reload and restore the model values', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/openscad-bracket/');
+  await waitForPreview(page);
+  const tab = page.getByRole('button', { name: 'Parameters', exact: true });
+  const preset = page.getByRole('combobox', { name: 'Preset', exact: true });
+  await tab.click();
+  await preset.click();
+  await page.getByRole('option', { name: 'Wide', exact: true }).click();
+  await page.getByRole('button', { name: 'Save parameter preset' }).click();
+  await page.getByLabel('Preset name', { exact: true }).fill('My bracket');
+  await page.getByRole('button', { name: 'Save preset', exact: true }).click();
+  await expect(preset).toHaveText('My bracket');
+  await page.getByRole('button', { name: 'Reset parameters' }).click();
+  await expect(preset).toHaveText('Default');
+  await page.reload();
+  await tab.click();
+  await preset.click();
+  await page.getByRole('option', { name: 'My bracket' }).click();
+  await expect(preset).toHaveText('My bracket');
+  expect(readGalleryLocation(new URL(page.url())).parameters['plate']).toEqual([90, 42, 6]);
+  await page.getByRole('button', { name: 'Delete parameter preset' }).click();
+  await page.getByRole('button', { name: 'Delete preset', exact: true }).click();
+  await expect(preset).toHaveText('Wide');
+  await preset.click();
+  await expect(page.getByRole('option', { name: 'My bracket' })).toHaveCount(0);
+});
+
+test('mobile 3MF exports carry the selected plate settings and current geometry', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/openscad-bracket/?variant=replicad');
+  await waitForPreview(page);
+  await page.getByRole('button', { name: 'Share & export' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share & export' });
+  const format = sheet.getByRole('combobox', { name: 'Export format' });
+  await format.selectOption('3mf');
+  const selector = sheet.getByRole('combobox', { name: 'Plate preset' });
+  await expect(selector).toHaveText('Geometry only');
+  await sheet.getByRole('button', { name: 'Save from 3MF…' }).click();
+  const settings = strToU8(`{
+    "printer_settings_id": "Test printer",
+    "print_settings_id": "0.20 mm",
+    "curr_bed_type": "Textured PEI Plate",
+    "filament_settings_id": ["Test filament"],
+    "printable_area": ["0x0", "256x0", "256x256", "0x256"],
+    "printable_height": "250"
+  }`);
+  const configPath = 'Metadata/project_settings.config';
+  const modelPath = '3D/3dmodel.model';
+  const buffer = Buffer.from(zipSync({ [configPath]: settings, [modelPath]: strToU8('old mesh') }));
+  await page.getByLabel('Bambu Studio project').setInputFiles({ name: 'Sample.3mf', mimeType: 'model/3mf', buffer });
+  await expect(page.getByLabel('Preset name')).toHaveValue('Sample');
+  await page.getByRole('button', { name: 'Save preset', exact: true }).click();
+  await expect(selector).toHaveText('Sample');
+  const pending = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Export', exact: true }).click();
+  const file = await pending;
+  const archive = unzipSync(new Uint8Array(await readFile(await file.path())));
+  expect(JSON.parse(strFromU8(archive[configPath]!))).toEqual(JSON.parse(strFromU8(settings)));
+  expect(strFromU8(archive[modelPath]!)).toContain('<triangle ');
+  expect(JSON.parse(strFromU8(archive['Metadata/tau_plate.config']!))).toEqual({ name: 'Sample', face: '-Z' });
+  await format.selectOption('stl');
+  await expect(selector).toHaveCount(0);
 });
 
 test('the Replicad Keyguard carries edits across engines and exports the laser drawing', async ({ page }) => {

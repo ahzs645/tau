@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { PlatePreset } from '@taucad/publish-ui/components/print/plate-preset';
 import { Button } from '@taucad/ui/components/button';
 import { cn } from '@taucad/ui/utils/cn';
 import type { GalleryProject, GalleryUpload, GalleryVariantId } from '#catalog/types.js';
@@ -52,6 +53,7 @@ export const ProjectPage = ({
   const [retry, setRetry] = useState(0);
   const [operationError, setOperationError] = useState<string>();
   const [format, setFormat] = useState('stl');
+  const [platePreset, setPlatePreset] = useState<PlatePreset>();
   const model = useGalleryModel({
     project,
     variant,
@@ -63,6 +65,7 @@ export const ProjectPage = ({
   const exportSource = useMemo(
     () => ({
       id: Symbol(identity),
+      platePreset,
       parameters,
       uploads,
       retry,
@@ -70,7 +73,7 @@ export const ProjectPage = ({
       result: model.result,
       status: model.status,
     }),
-    [identity, parameters, uploads, retry, model.session, model.result, model.status],
+    [identity, platePreset, parameters, uploads, retry, model.session, model.result, model.status],
   );
   const [exportingSource, setExportingSource] = useState<symbol>();
   const activeExport = useRef<{
@@ -130,10 +133,11 @@ export const ProjectPage = ({
   );
 
   const switchVariant = useCallback(
-    (nextVariant: GalleryVariantId) => {
+    (nextVariant: GalleryVariantId, preset?: Record<string, unknown>) => {
       rememberedParameters.current.set(parameterKey, parameters);
       const nextKey = project.variants.find((item) => item.id === nextVariant)?.parameterGroup ?? nextVariant;
       const next =
+        preset ??
         rememberedParameters.current.get(nextKey) ??
         (nextVariant === project.defaultVariantId ? project.initialParameters : emptyParameters);
       navigate(
@@ -199,10 +203,17 @@ export const ProjectPage = ({
     const isCurrent = (): boolean => activeExport.current === attempt && !attempt.controller.signal.aborted;
     try {
       if (model.session) {
-        const files = await model.session.export(selectedFormat, { signal: attempt.controller.signal });
+        let files = await model.session.export(selectedFormat, { signal: attempt.controller.signal });
         // Runtime exports pin an evaluation; an edit must not deliver that older model after it finishes.
         if (!isCurrent()) {
           return;
+        }
+        if (selectedFormat === '3mf' && exportSource.platePreset) {
+          const { applyPlatePreset } = await import('@taucad/publish-ui/components/print/plate-project');
+          if (!isCurrent()) {
+            return;
+          }
+          files = applyPlatePreset(files, exportSource.platePreset);
         }
         for (const file of files) {
           downloadBytes(file);
@@ -277,6 +288,8 @@ export const ProjectPage = ({
         exportError={operationError}
         isExporting={exportingSource === exportSource.id}
         isReady={model.status === 'ready'}
+        platePreset={platePreset}
+        onPlateChange={setPlatePreset}
         onFormatChange={setFormat}
         onExport={exportModel}
         onSwitchVariant={switchVariant}
@@ -318,6 +331,7 @@ export const ProjectPage = ({
               uploads={uploads}
               onChange={changeParameters}
               onReplace={replaceParameters}
+              onSwitchPreset={switchVariant}
               onUpload={upload}
               onResetUpload={resetUpload}
             />

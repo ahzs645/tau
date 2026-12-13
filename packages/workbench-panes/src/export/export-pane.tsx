@@ -843,6 +843,8 @@ function useMountedExportPreferences(): ExportPreferencesState {
 export type ExportPaneProps = Readonly<{
   /** Whether the pane is on screen; the selected entry's geometry is claimed only while it is. Defaults to `true`. */
   isShown?: boolean;
+  /** Optional host controls shown below the picker for the chosen format. */
+  formatControls?: Partial<Record<FileExtension, ReactElement>>;
 }>;
 
 /**
@@ -858,7 +860,11 @@ export function ExportPane(props: ExportPaneProps = {}): React.JSX.Element {
   return source ? <ExportPaneBody {...props} source={source} /> : <div data-slot='export-pane' />;
 }
 
-function ExportPaneBody({ isShown = true, source }: ExportPaneProps & { readonly source: ExportSource }): ReactElement {
+function ExportPaneBody({
+  isShown = true,
+  source,
+  formatControls,
+}: ExportPaneProps & { readonly source: ExportSource }): ReactElement {
   const host = useWorkbenchPanesHost();
   const units = host.useUnits();
   const { claimUnits } = host;
@@ -1105,6 +1111,7 @@ function ExportPaneBody({ isShown = true, source }: ExportPaneProps & { readonly
                       onSelect={handleFormatSelect}
                     />
 
+                    {selectedFormat ? formatControls?.[selectedFormat] : null}
                     {settingsEntry ? (
                       <ExportFormatSettings
                         key={settingsEntry.format}

@@ -5,9 +5,16 @@ import { Parameters } from '@taucad/viewer/parameters/parameters';
 import { Button } from '@taucad/ui/components/button';
 import { Heading } from '@taucad/ui/components/heading';
 import { Skeleton } from '@taucad/ui/components/skeleton';
-import type { GalleryComponents, GalleryFiles, GalleryProject, GalleryUpload, GalleryVariant } from '#catalog/types.js';
+import type {
+  GalleryComponents,
+  GalleryFiles,
+  GalleryProject,
+  GalleryUpload,
+  GalleryVariant,
+  GalleryVariantId,
+} from '#catalog/types.js';
 import type { GalleryParameterDescription } from '#runtime.js';
-import { resolveGalleryParameters } from '#runtime/parameters.js';
+import { ParameterPresets } from '#components/parameter-presets.jsx';
 import type { UploadedAsset, UploadedAssets } from '#components/use-gallery-model.js';
 import { errorMessage } from '#components/download.js';
 import { projectGalleryParameters } from '#components/parameter-presentation.js';
@@ -165,6 +172,7 @@ export const ParameterPanel = ({
   uploads,
   onChange,
   onReplace,
+  onSwitchPreset,
   onUpload,
   onResetUpload,
 }: {
@@ -176,30 +184,10 @@ export const ParameterPanel = ({
   readonly uploads: UploadedAssets;
   readonly onChange: (next: Record<string, unknown>, base: Record<string, unknown>) => void;
   readonly onReplace: (parameters: Record<string, unknown>) => void;
+  readonly onSwitchPreset: (variant: GalleryVariantId, parameters: Record<string, unknown>) => void;
   readonly onUpload: (slot: GalleryUpload, asset: UploadedAsset) => void;
   readonly onResetUpload: (slot: GalleryUpload) => void;
 }): React.JSX.Element => {
-  const presets = useMemo(
-    () => (variant ? project.presets.filter((preset) => preset.variantIds.includes(variant.id)) : []),
-    [project.presets, variant],
-  );
-  const activePreset = useMemo(() => {
-    const defaults = parameterDescription?.defaultParameters ?? {};
-    const current = JSON.stringify(resolveGalleryParameters(defaults, parameters));
-    return (
-      presets.find((preset) => JSON.stringify(resolveGalleryParameters(defaults, preset.parameters)) === current)?.id ??
-      ''
-    );
-  }, [presets, parameters, parameterDescription?.defaultParameters]);
-  const applyPreset = useCallback(
-    (value: string) => {
-      const preset = presets.find((item) => item.id === value);
-      if (preset) {
-        onReplace(preset.parameters);
-      }
-    },
-    [presets, onReplace],
-  );
   const reset = useCallback(() => {
     onReplace(variant?.id === project.defaultVariantId ? project.initialParameters : {});
   }, [project, variant, onReplace]);
@@ -216,7 +204,7 @@ export const ParameterPanel = ({
       className='gallery-parameters flex min-h-0 min-w-0 flex-col overflow-y-auto border-l bg-background'
       aria-label='Model parameters'
     >
-      <div className='flex flex-col gap-3 p-4 [--param-field-color-focus:var(--color-foreground)] [--param-field-color:var(--color-muted-foreground)] [--param-field-h:1.5rem] pointer-coarse:[--param-field-h:2.5rem]'>
+      <div className='flex w-full shrink-0 flex-col gap-2 px-3 py-2 [--param-field-color-focus:var(--color-foreground)] [--param-field-color:var(--color-muted-foreground)] [--param-field-h:1.5rem] pointer-coarse:[--param-field-h:2.5rem]'>
         <div className='flex items-center justify-between gap-3'>
           <Heading level={2} variant='label'>
             Parameters
@@ -226,23 +214,18 @@ export const ParameterPanel = ({
             Reset
           </Button>
         </div>
-        <p className='text-sm text-muted-foreground'>{project.description}</p>
-        {variant?.notes ? <p className='text-xs text-muted-foreground'>{variant.notes}</p> : null}
-        {presets.length > 0 ? (
-          <div className='flex flex-col gap-1 text-sm'>
-            <label htmlFor='gallery-preset'>Preset</label>
-            <div className='flex'>
-              <ParameterSelect
-                id='gallery-preset'
-                label='Preset'
-                value={activePreset}
-                placeholder='Custom settings'
-                groups={[{ options: presets.map(({ id, name }) => ({ value: id, label: name })) }]}
-                onChange={applyPreset}
-              />
-            </div>
-          </div>
+        {variant ? (
+          <ParameterPresets
+            key={JSON.stringify([project.id, variant.parameterGroup ?? variant.id])}
+            project={project}
+            variant={variant}
+            defaults={parameterDescription?.defaultParameters ?? {}}
+            parameters={parameters}
+            onReplace={onReplace}
+            onSwitchPreset={onSwitchPreset}
+          />
         ) : null}
+        {variant?.notes ? <p className='text-xs text-muted-foreground'>{variant.notes}</p> : null}
         {components ? (
           <div className='flex flex-col gap-1 text-sm'>
             <label htmlFor='gallery-component'>{components.label}</label>
@@ -271,8 +254,9 @@ export const ParameterPanel = ({
         ))}
       </div>
       {presentation?.jsonSchema && parameterDescription?.parameterManifest ? (
-        <div className='shrink-0 px-2 pb-4'>
+        <div className='gallery-parameter-fields flex min-h-36 w-full flex-1 flex-col'>
           <Parameters
+            className='min-h-0 flex-1'
             parameters={presentation.parameters}
             defaultParameters={presentation.defaultParameters}
             jsonSchema={presentation.jsonSchema}

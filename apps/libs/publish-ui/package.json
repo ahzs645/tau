@@ -26,6 +26,9 @@
     "node": ">=24.0.0"
   },
   "exports": {
+    "./components/print/plate-preset": "./src/components/print/plate-preset.ts",
+    "./components/print/plate-presets": "./src/components/print/plate-presets.tsx",
+    "./components/print/plate-project": "./src/components/print/plate-project.ts",
     "./components/publish/project-share-panel": "./src/components/publish/project-share-panel.tsx",
     "./components/publish/project-share-services": "./src/components/publish/project-share-services.tsx",
     "./components/publish/publication-access-panel": "./src/components/publish/publication-access-panel.tsx",
@@ -69,11 +72,13 @@
     "@taucad/ui-core": "workspace:*",
     "@taucad/ui-kit": "workspace:*",
     "@taucad/workbench-panes": "workspace:*",
+    "fflate": "catalog:",
     "jszip": "^3.10.1",
     "lucide-react": "catalog:",
     "react-router": "catalog:",
     "uint8array-extras": "catalog:",
-    "xstate": "catalog:"
+    "xstate": "catalog:",
+    "zod": "catalog:"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",

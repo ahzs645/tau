@@ -742,6 +742,29 @@ describe('ChatConverter', () => {
     expect(screen.getByText('No geometry to export for this file')).toBeDefined();
   });
 
+  it('should offer reusable plate setups only for a 3MF export', async () => {
+    mockCapabilities = createCapabilities({
+      routes: [
+        ...createCapabilities().routes,
+        {
+          targetFormat: '3mf',
+          kernelId: 'replicad',
+          sourceFormat: 'glb',
+          fidelity: 'mesh',
+          exportOptions: { schema: {}, defaults: {} },
+        },
+      ],
+    });
+    render(<ChatConverter isExpanded />);
+    selectFormat('3mf');
+    expect(await screen.findByRole('combobox', { name: 'Plate preset' })).toHaveTextContent('Geometry only');
+    expect(screen.getByRole('button', { name: 'Save from 3MF…' })).toBeEnabled();
+    selectFormat('stl');
+    await waitFor(() => {
+      expect(screen.queryByRole('combobox', { name: 'Plate preset' })).toBeNull();
+    });
+  });
+
   it('should export a successful document that offers no view', async () => {
     mockRendering = undefined;
     const { evaluation } = mockDocumentFixture;

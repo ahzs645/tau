@@ -1086,6 +1086,9 @@ importers:
       '@taucad/parameters':
         specifier: workspace:*
         version: link:../../packages/parameters
+      '@taucad/publish-ui':
+        specifier: workspace:*
+        version: link:../libs/publish-ui
       '@taucad/replicad':
         specifier: workspace:*
         version: link:../../packages/plugins/replicad
@@ -4378,6 +4381,9 @@ importers:
       '@taucad/workbench-panes':
         specifier: workspace:*
         version: link:../../../packages/workbench-panes
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
       jszip:
         specifier: ^3.10.1
         version: 3.10.2
@@ -4393,6 +4399,9 @@ importers:
       xstate:
         specifier: 'catalog:'
         version: 6.0.0-alpha.59
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3(patch_hash=d7585ce5c65a536c3bc4dc9d847622bd10ceed46b28fde35ddc0ff952b48e315)
     devDependencies:
       '@taucad/types':
         specifier: workspace:*

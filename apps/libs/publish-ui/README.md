@@ -12,6 +12,9 @@ One subpath per module, pinned by `src/exports.test.ts`. Audience: `apps/ui` (th
 
 | Subpath                                          | Contents                                                                                       |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `./components/print/plate-preset`               | Read and save device-local plate settings for Tau and the gallery                             |
+| `./components/print/plate-presets`              | Choose, import and delete plate presets in the export controls                                 |
+| `./components/print/plate-project`              | Apply print settings and placement to a fresh 3MF export                                      |
 | `./components/publish/project-share-panel`       | `ProjectSharePanel`, `useProjectShareSource`, `ShareMethod` and `missingModelFileMessage`      |
 | `./components/publish/project-share-services`    | `ProjectShareServicesProvider` and its structural `ProjectShareServices`, bound by the app     |
 | `./components/publish/publication-access-panel`  | `PublicationAccessPanel` and `PublicationAccessGrant`: shared link, general access, grants     |

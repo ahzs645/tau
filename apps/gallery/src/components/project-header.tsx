@@ -1,5 +1,8 @@
 import { memo, useCallback, useSyncExternalStore } from 'react';
 import { Download, LayoutGrid } from 'lucide-react';
+import type { PlatePreset } from '@taucad/publish-ui/components/print/plate-preset';
+import { PlatePresets } from '@taucad/publish-ui/components/print/plate-presets';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@taucad/ui/components/dialog';
 import { Button } from '@taucad/ui/components/button';
 import { Heading } from '@taucad/ui/components/heading';
 import type {
@@ -42,6 +45,8 @@ export const ProjectHeader = memo(
     isBusy,
     isExporting,
     isReady,
+    platePreset,
+    onPlateChange,
     onFormatChange,
     onExport,
     onSwitchVariant,
@@ -58,6 +63,8 @@ export const ProjectHeader = memo(
     readonly isBusy: boolean;
     readonly isExporting: boolean;
     readonly isReady: boolean;
+    readonly platePreset: PlatePreset | undefined;
+    readonly onPlateChange: (preset: PlatePreset | undefined) => void;
     readonly onFormatChange: (format: string) => void;
     readonly onExport: () => Promise<void>;
     readonly onSwitchVariant: (variant: GalleryVariantId) => void;
@@ -86,6 +93,8 @@ export const ProjectHeader = memo(
       [project.variants, onSwitchVariant],
     );
     const compact = useSyncExternalStore(subscribeToLayout, isCompact, () => false);
+    const plateControls =
+      selectedFormat === '3mf' ? <PlatePresets value={platePreset} onChange={onPlateChange} /> : undefined;
     const exportControls = (
       <div className='grid w-full grid-cols-2 items-center gap-2 xl:w-58'>
         <label className='sr-only' htmlFor='gallery-export-format'>
@@ -116,6 +125,7 @@ export const ProjectHeader = memo(
           <Download aria-hidden />
           {isExporting ? 'Exporting…' : 'Export'}
         </Button>
+        {compact && plateControls ? <div className='col-span-2 min-w-0'>{plateControls}</div> : null}
       </div>
     );
     return (
@@ -167,6 +177,20 @@ export const ProjectHeader = memo(
           ) : (
             <span className='text-xs text-muted-foreground'>{variant?.label ?? '3D model'}</span>
           )}
+          {!compact && plateControls ? (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant='outline' size='sm' disabled={isExporting} aria-label='Plate preset'>
+                  <span className='max-w-44 truncate'>{platePreset?.name ?? 'Plate preset'}</span>
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogTitle>3MF export</DialogTitle>
+                <DialogDescription>Choose print settings for this model or export geometry only.</DialogDescription>
+                {plateControls}
+              </DialogContent>
+            </Dialog>
+          ) : null}
           {compact ? null : exportControls}
         </div>
       </header>
