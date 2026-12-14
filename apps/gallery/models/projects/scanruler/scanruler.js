@@ -9,6 +9,7 @@ import { configuration, validate, plateName } from './parameters.js';
 import { bedLayout, socketLayout } from './print.js';
 import { plateInfo, profile } from './process.js';
 import { plate } from './plate.js';
+import { openRig } from './phone-rig.js';
 
 function inspection(p, model, parts) {
   const view = p.view;
@@ -133,12 +134,20 @@ export async function openModel(files, wasmUrl) {
   );
   const arms = createEngine(module, stock),
     sockets = createSockets(module, stock);
-  let latest;
+  let latest, rig;
   return async function run(request) {
     if (request.type === 'render') {
       latest = undefined;
       const p = request.parameters;
       validate(p);
+      if (p.layout === 'rig') {
+        rig ??= openRig(files['H2S.dat']);
+        const { pieces, preview, details, settings, summary } = rig(p);
+        const bytes = await glb(preview, true);
+        const name = plateName(p);
+        latest = { pieces, p, name, bytes, settings };
+        return { bytes, details, plate: { name, summary } };
+      }
       const cfg = configuration(p);
       const pairs = p.layout === 'sockets' || p.layout === 'original';
       const model = (pairs ? sockets : arms).generate(cfg, request.verify);
@@ -170,7 +179,8 @@ export async function openModel(files, wasmUrl) {
     }
     if (!latest) throw Error('Render the plate before exporting.');
     const { p, pieces, name, bytes } = latest;
-    if (request.format === '3mf') return { bytes: plate(pieces, p.layout, p.job, request.optimized, name) };
+    if (request.format === '3mf')
+      return { bytes: plate(pieces, p.layout, p.job, request.optimized, name, latest.settings) };
     if (request.format === 'stl') return { bytes: stl(pieces) };
     if (request.format === 'glb') return { bytes };
     throw Error('Unsupported ScanRuler export.');

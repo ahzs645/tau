@@ -29,14 +29,14 @@ The full command runs all public variants and exercises presets in every compati
 | Public projects                             |                                                       22 |
 | Executable variants                         | 46 (16 OpenSCAD, 9 OpenCASCADE, 20 Replicad, 1 Manifold) |
 | Default cases including the static scene    |                                                       47 |
-| Cases including regression scenarios        |                                                      142 |
-| Cases with measured geometry                |                                                      138 |
-| Export requests                             |        558 (137 GLB, 128 STL, 115 STEP, 122 3MF, 56 OBJ) |
+| Cases including regression scenarios        |                                                      146 |
+| Cases with measured geometry                |                                                      142 |
+| Export requests                             |        570 (141 GLB, 132 STL, 115 STEP, 126 3MF, 56 OBJ) |
 | Bottle printability cases / compiled claims |                                                  12 / 24 |
 
 An export request can return multiple files. The two invalid bottle inputs and the preserved [keyguard frame-disabled preset](../models/projects/keyguard-with-raised-tabs/SOURCE.md) on two engines account for four expected rejections. The hidden Wham source is excluded from the public matrix.
 
-Use `--project=scanruler --all-exports --regressions` with the standalone command to verify the print layout of every built-in preset. The browser and Node load the same bundled model and compressed mesh inputs. Each preset produces an optimized P1S project, a plate STL and a GLB. Inspection views include purchased hardware only in the preview and GLB. The browser suite checks that switching to a geometry-only project removes printer settings and facet painting.
+Use `--project=scanruler --all-exports --regressions` with the standalone command to verify the print layout of every built-in preset. The browser and Node load the same bundled model and compressed mesh inputs. Each preset produces an optimized P1S or H2S project, a plate STL and a GLB. Inspection views include purchased hardware only in the preview and GLB. The browser suite checks that switching to a geometry-only project removes printer settings and facet painting.
 
 The gel comb keeps legacy OpenSCAD links and declares separate preset values for the shared OpenCASCADE and Replicad group. A clean visit uses the 22-tooth preset. An explicit parameter link takes precedence, including one with an empty override.
 

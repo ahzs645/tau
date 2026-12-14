@@ -1,14 +1,20 @@
 import { zipSync, strToU8 } from 'fflate';
 import { profile, gripSupport } from './process.js';
 const xml = '<?xml version="1.0" encoding="UTF-8"?>';
-export function plate(pieces, layout, job, bambu, name) {
+export function plate(pieces, layout, job, bambu, name, rigSettings) {
   const objects = [],
     items = [],
     settings = [],
     instances = [];
   const title =
-    layout === 'original' ? name : job === 'set' ? 'Print set' : job === 'fit' ? 'Joint fit' : 'Clearance gauges';
-  for (const { key, pos, idx, offset } of pieces) {
+    layout === 'original' || layout === 'rig'
+      ? name
+      : job === 'set'
+        ? 'Print set'
+        : job === 'fit'
+          ? 'Joint fit'
+          : 'Clearance gauges';
+  for (const { key, pos, idx, offset, paint: supports } of pieces) {
     const id = objects.length + 1,
       vs = [],
       fs = [];
@@ -16,7 +22,9 @@ export function plate(pieces, layout, job, bambu, name) {
       vs.push('<vertex x="' + pos[i] + '" y="' + pos[i + 1] + '" z="' + pos[i + 2] + '"/>');
     for (let i = 0; i < idx.length; i += 3) {
       const paint =
-        bambu && layout === 'handles' && gripSupport(key, job, pos, 3 * idx[i], 3 * idx[i + 1], 3 * idx[i + 2]);
+        bambu &&
+        (supports?.[i / 3] === 4 ||
+          (layout === 'handles' && gripSupport(key, job, pos, 3 * idx[i], 3 * idx[i + 1], 3 * idx[i + 2])));
       fs.push(
         '<triangle v1="' +
           idx[i] +
@@ -65,7 +73,9 @@ export function plate(pieces, layout, job, bambu, name) {
   }
   if (!items.length) throw Error('No parts for this plate');
   const meta = bambu
-    ? '<metadata name="Application">BambuStudio-02.06.00.51</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>'
+    ? '<metadata name="Application">BambuStudio-' +
+      (rigSettings ? '02.09.02.65' : '02.06.00.51') +
+      '</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>'
     : '';
   const ns = bambu ? ' xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"' : '';
   const config = bambu ? '<Default Extension="config" ContentType="application/octet-stream"/>' : '';
@@ -73,6 +83,7 @@ export function plate(pieces, layout, job, bambu, name) {
     '[Content_Types].xml': strToU8(
       xml +
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' +
+        (bambu && rigSettings ? '<Default Extension="xml" ContentType="application/xml"/>' : '') +
         config +
         '</Types>',
     ),
@@ -97,7 +108,18 @@ export function plate(pieces, layout, job, bambu, name) {
   };
   if (bambu) {
     files['Metadata/tau_plate.config'] = strToU8(JSON.stringify({ name, face: '-Z' }));
-    files['Metadata/project_settings.config'] = strToU8(JSON.stringify(profile(layout, job)));
+    files['Metadata/project_settings.config'] = rigSettings ?? strToU8(JSON.stringify(profile(layout, job)));
+    if (rigSettings) {
+      // The same first 2 mm on every part lands layers at the tooth, web and ridge heights.
+      const ranges = pieces.map(
+        (_, i) =>
+          '<object id="' +
+          (i + 1) +
+          '"><range min_z="0.2" max_z="0.8"><option opt_key="layer_height">0.1</option></range>' +
+          '<range min_z="0.8" max_z="2"><option opt_key="layer_height">0.15</option></range></object>',
+      );
+      files['Metadata/layer_config_ranges.xml'] = strToU8(xml + '<objects>' + ranges.join('') + '</objects>');
+    }
     files['Metadata/model_settings.config'] = strToU8(
       xml +
         '<config>' +

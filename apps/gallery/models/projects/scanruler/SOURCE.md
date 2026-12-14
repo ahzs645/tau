@@ -21,3 +21,11 @@ Face and end fasteners modify the mounting pairs of the original parts independe
 Open the optimized 3MF as a project in Bambu Studio. Confirm the P1S, 0.4 mm nozzle, PETG, textured PEI and temperature limits for your spool. The projects contain settings and separate parts. Slice and inspect the bridges, supports, brim and fastener pockets before printing. Geometry-only exports omit printer settings and support painting.
 
 Print at 100% scale. Start with the clearance gauges for side entry and a fit test for the actual joint. One, two and three marks indicate 0.15, 0.20 and 0.25 mm per side. Check nut dimensions, pilot diameter, screw projection and driver access against your hardware. Digital checks cannot establish printed strength or a load rating.
+
+## H2S phone rig
+
+Choose **Phone rig · H2S** for the fixed 210 mm crossbar, two grips, ¼″-20 clamp deck, tripod nut keeper and optional 22-tooth comb. Choose a part under **Print plate** for a single item, or use **Choose parts** to build any set with the switches. The assembly and exploded views show the two center fasteners for orientation. Only the selected printable parts go into STL and 3MF.
+
+This version takes slot-in M3 hex nuts. The ¼″-20 × ½″ socket head screw points up through the deck with 4.1 mm exposed. Use a clamp or camera adapter with a compatible socket. There is no model-specific DJI quick release. A separate ¼″-20 hex nut fits in the bar under the keeper for the tripod. Check thread depth, test unloaded and use a tether.
+
+The H2S.dat ZIP contains mesh data from the checked Phone-Rig-Comb-H2S.3mf project (SHA-256 7a4cf1d16c6f82cea2b4b3ac3e3d2eb9f383db8d0003b50348cfc31e1c0e71d2). Each part has little-endian float32 XYZ vertices in millimetres, uint32 triangle indices and optional support painting bytes in triangle order. The cap screw and tripod nut are separate inspection meshes. The project settings use Bambu Studio 02.09.02.65, Generic PETG, a 0.4 mm nozzle and textured PEI. Keep the height ranges for the comb. Check your installed plate and filament before slicing.

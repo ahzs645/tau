@@ -10,5 +10,9 @@
   {"name":"Face and end nut carriers","parameters":{"layout":"sockets","faceMode":"dove","endsMode":"dove"}},
   {"name":"Nut carriers · fit test","parameters":{"layout":"sockets","faceMode":"dove","endsMode":"dove","job":"fit"}},
   {"name":"Original Midfoot · snug support","parameters":{"layout":"original","job":"midfoot"}},
-  {"name":"Original Handle · hybrid tree","parameters":{"layout":"original","job":"handle"}}
+  {"name":"Original Handle · hybrid tree","parameters":{"layout":"original","job":"handle"}},
+  {"name":"H2S · Phone rig + comb","parameters":{"layout":"rig"}},
+  {"name":"H2S · Phone rig only","parameters":{"layout":"rig","comb":false}},
+  {"name":"H2S · Tripod mount kit","parameters":{"layout":"rig","leftGrip":false,"rightGrip":false,"comb":false}},
+  {"name":"H2S · ¼″-20 mount only","parameters":{"layout":"rig","bar":false,"leftGrip":false,"rightGrip":false,"keeper":false,"comb":false}}
 ]

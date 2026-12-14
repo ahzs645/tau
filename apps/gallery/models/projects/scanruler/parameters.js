@@ -5,7 +5,16 @@ const keyFor = (prefix, key) => (prefix ? prefix + key[0].toUpperCase() + key.sl
 const options = socketDefaults();
 const pairs = ['face', 'ends'];
 const socketKeys = Object.keys(options.face);
+export const rigParts = {
+  bar: 'Crossbar',
+  leftGrip: 'Left handle',
+  rightGrip: 'Right handle',
+  deck: '¼″-20 mount',
+  keeper: 'Tripod nut keeper',
+  comb: '22-tooth comb',
+};
 export const defaultParameters = {
+  ...Object.fromEntries(Object.keys(rigParts).map((key) => [key, true])),
   ...defaults(),
   job: 'set',
   view: 'plate',
@@ -17,6 +26,7 @@ const armNames = {
   side: 'Side dovetail',
   split: 'Top dovetail',
   handles: 'Handle arms',
+  rig: 'Phone rig · H2S',
   sockets: 'Face and end fasteners',
   original: 'Original parts',
 };
@@ -52,6 +62,17 @@ export function controls(parameters) {
   const side = p.layout === 'side',
     sockets = p.layout === 'sockets';
   add('layout', 'Configuration', armNames);
+  if (p.layout === 'rig') {
+    add('job', 'Print plate', { set: 'Choose parts', ...rigParts });
+    add('view', 'Inspect', { plate: 'Print plate', assembly: 'Assembly', exploded: 'Exploded assembly' });
+    if (p.job === 'set') {
+      const count = Object.keys(rigParts).filter((key) => p[key]).length;
+      for (const [key, label] of Object.entries(rigParts)) {
+        fields.push({ key, label, isDisabled: count === 1 && p[key] });
+      }
+    }
+    return fields;
+  }
   if (p.layout === 'original') {
     add('job', 'Print plate', { midfoot: 'Midfoot', handle: 'Handle' });
     return fields;
@@ -137,6 +158,7 @@ export function validate(p) {
   }
   for (const field of controls(p)) {
     const value = p[field.key];
+    if (typeof value === 'boolean' && !field.options) continue;
     if (
       field.options
         ? !field.options.some((option) => option.value === value)
@@ -147,6 +169,10 @@ export function validate(p) {
 }
 
 export function plateName(p) {
+  if (p.layout === 'rig') {
+    const selected = Object.keys(rigParts).filter((key) => (p.job === 'set' ? p[key] : key === p.job));
+    return 'H2S · ' + (selected.length === 1 ? rigParts[selected[0]] : 'Phone rig · ' + selected.length + ' parts');
+  }
   if (p.layout === 'original') return 'P1S · Original ' + (p.job === 'handle' ? 'Handle' : 'Midfoot');
   return 'P1S · ' + (p.job === 'gauge' ? jobs.gauge : (layouts[p.layout] ?? 'Mounting pairs') + ' · ' + jobs[p.job]);
 }

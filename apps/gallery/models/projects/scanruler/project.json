@@ -2,9 +2,9 @@
   "title": "ScanRuler",
   "image": "preview.webp",
   "entry": "scanruler.js",
-  "description": "Build a 160 mm split ruler, fit handle arms or change the original mounting pairs. Test a joint before printing the full plate.",
+  "description": "Build a split ruler or a two-handle phone rig. Choose dovetails, fasteners or individual parts for a P1S or H2S print plate.",
   "category": "Tools",
-  "tags": ["scope:ui", "type:example", "layer:util", "measuring", "dovetail", "heat-set inserts", "nuts", "3MF", "P1S"],
+  "tags": ["scope:ui", "type:example", "layer:util", "measuring", "dovetail", "heat-set inserts", "nuts", "3MF", "P1S", "H2S", "phone", "tripod"],
   "sourceUrl": "https://github.com/ahzs645/tau/tree/main/apps/gallery/models/projects/scanruler",
   "variants": [
     {

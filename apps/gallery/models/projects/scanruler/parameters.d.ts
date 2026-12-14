@@ -3,6 +3,7 @@ export function controls(parameters: Readonly<Record<string, unknown>>): Readonl
   key: string;
   label: string;
   options?: ReadonlyArray<{ value: string | number | boolean; label: string }>;
+  isDisabled?: boolean;
   min?: number;
   max?: number;
 }>;

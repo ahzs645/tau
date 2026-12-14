@@ -644,3 +644,52 @@ test('ScanRuler mobile plate follows the job and excludes inspection hardware', 
   expect(plain['Metadata/project_settings.config']).toBeUndefined();
   expect(strFromU8(plain['3D/3dmodel.model']!)).not.toContain('paint_supports');
 });
+
+test('ScanRuler keeps only the chosen H2S parts when sharing and exporting an assembly', async ({ page }) => {
+  await page.goto('/scanruler/');
+  await waitForModel(page);
+  await chooseOption(page, 'Preset', 'H2S · Phone rig + comb');
+  const panel = page.getByRole('complementary', { name: 'Model parameters' });
+  const part = (name: string) => panel.getByRole('switch', { name, exact: true });
+  await expect(panel.getByRole('switch')).toHaveCount(6);
+  await chooseOption(page, 'Inspect', 'Exploded assembly');
+  await part('Left handle').click();
+  await part('Right handle').click();
+  await part('22-tooth comb').click();
+  await part('Tripod nut keeper').click();
+  await part('Crossbar').click();
+  await expect(part('¼″-20 mount')).toBeDisabled();
+  await part('Crossbar').click();
+  await part('Tripod nut keeper').click();
+  await expect(part('¼″-20 mount')).toBeEnabled();
+  await page.reload();
+  await waitForModel(page);
+  await expect(part('Left handle')).not.toBeChecked();
+  await expect(part('22-tooth comb')).not.toBeChecked();
+  await expect(panel.getByRole('combobox', { name: 'Inspect' })).toHaveText('Exploded assembly');
+  await expect(page.getByRole('button', { name: 'Plate preset' })).toHaveText('H2S · Phone rig · 3 parts');
+
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const file = await pending;
+  const project = unzipSync(new Uint8Array(await readFile(await file.path())));
+  const mesh = strFromU8(project['3D/3dmodel.model']!);
+  expect(mesh.match(/<item /gu)).toHaveLength(3);
+  expect(mesh).toContain('Crossbar');
+  expect(mesh).toContain('¼″-20 mount');
+  expect(mesh).toContain('Tripod nut keeper');
+  expect(mesh).not.toMatch(/Clamp screw|name="Tripod nut"|handle|tooth comb/u);
+  expect(mesh).toContain('paint_supports="4"');
+  expect(strFromU8(project['Metadata/layer_config_ranges.xml']!).match(/<object id=/gu)).toHaveLength(3);
+  const settings: unknown = JSON.parse(strFromU8(project['Metadata/project_settings.config']!));
+  expect(settings).toHaveProperty('printer_settings_id', 'Bambu Lab H2S 0.4 nozzle');
+  expect(settings).toHaveProperty('filament_settings_id', ['Generic PETG @BBL H2S']);
+
+  await chooseOption(page, 'Print plate', '¼″-20 mount');
+  await chooseOption(page, 'Inspect', 'Print plate');
+  await expect(page.getByLabel('Model dimensions', { exact: true })).toHaveText('X 60 · Y 32 · Z 16.4 mm');
+  await chooseOption(page, 'Print plate', 'Choose parts');
+  await expect(part('Left handle')).not.toBeChecked();
+  await chooseOption(page, 'Configuration', 'Original parts');
+  await expect(panel.getByRole('combobox', { name: 'Print plate' })).toHaveText('Midfoot');
+});
