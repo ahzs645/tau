@@ -204,10 +204,10 @@ export const ParameterPanel = ({
   );
   return (
     <aside
-      className='gallery-parameters flex min-h-0 min-w-0 flex-col overflow-y-auto border-l bg-background'
+      className='gallery-parameters flex min-h-0 min-w-0 flex-col overflow-y-auto border-l bg-background [--param-field-color-focus:var(--color-foreground)] [--param-field-color:var(--color-muted-foreground)] [--param-field-h:1.5rem] pointer-coarse:[--param-field-h:2.5rem]'
       aria-label='Model parameters'
     >
-      <div className='flex w-full shrink-0 flex-col gap-2 px-3 py-2 [--param-field-color-focus:var(--color-foreground)] [--param-field-color:var(--color-muted-foreground)] [--param-field-h:1.5rem] pointer-coarse:[--param-field-h:2.5rem]'>
+      <div className='flex w-full shrink-0 flex-col gap-2 px-3 py-2'>
         <div className='flex items-center justify-between gap-3'>
           <Heading level={2} variant='label'>
             Parameters
@@ -259,6 +259,7 @@ export const ParameterPanel = ({
       {parameterDescription?.controls && presentation ? (
         <ModelControls
           controls={parameterDescription.controls}
+          defaults={presentation.defaultParameters}
           parameters={presentation.parameters}
           onReplace={onReplace}
           details={details}

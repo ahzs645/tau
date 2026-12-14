@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ParameterSelect } from '@taucad/viewer/parameters/parameter-select';
 import { Code, Download } from 'lucide-react';
 import { Button } from '@taucad/ui/components/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@taucad/ui/components/dialog';
@@ -90,20 +91,14 @@ export const SourceDialog = ({
         </DialogDescription>
         <div className='flex flex-wrap items-center gap-2'>
           {textFiles.length > 0 ? (
-            <select
-              className='gallery-select min-w-0 flex-1 font-mono'
-              aria-label='Source file'
-              value={path}
-              onChange={(event) => {
-                setSelected(event.target.value);
-              }}
-            >
-              {textFiles.map((file) => (
-                <option key={file} value={file}>
-                  {file}
-                </option>
-              ))}
-            </select>
+            <div className='flex min-w-0 flex-1 font-mono [--param-field-h:2.75rem]'>
+              <ParameterSelect
+                label='Source file'
+                value={path}
+                groups={[{ options: textFiles.map((file) => ({ value: file, label: file })) }]}
+                onChange={setSelected}
+              />
+            </div>
           ) : null}
           <Button size='touch' disabled={downloading} onClick={download}>
             <Download aria-hidden />

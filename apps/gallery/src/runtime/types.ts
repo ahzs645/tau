@@ -46,6 +46,7 @@ export type GalleryControl = Readonly<{
   key: string;
   label: string;
   options?: ReadonlyArray<{ value: string | number | boolean; label: string }>;
+  isDisabled?: boolean;
   min?: number;
   max?: number;
 }>;

@@ -1,4 +1,5 @@
 import { memo, useCallback, useSyncExternalStore } from 'react';
+import { ParameterSelect } from '@taucad/viewer/parameters/parameter-select';
 import { Download, LayoutGrid } from 'lucide-react';
 import type { PlatePreset } from '@taucad/publish-ui/components/print/plate-preset';
 import { PlatePresets } from '@taucad/publish-ui/components/print/plate-presets';
@@ -79,12 +80,6 @@ export const ProjectHeader = memo(
       event.preventDefault();
       navigate('/');
     }, []);
-    const changeFormat = useCallback(
-      (event: React.ChangeEvent<HTMLSelectElement>) => {
-        onFormatChange(event.target.value);
-      },
-      [onFormatChange],
-    );
     const switchVariant = useCallback(
       (event: React.MouseEvent<HTMLButtonElement>) => {
         const variant = project.variants.find((item) => item.id === event.currentTarget.dataset['variant']);
@@ -101,26 +96,24 @@ export const ProjectHeader = memo(
       ) : undefined;
     const exportControls = (
       <div className='grid w-full grid-cols-2 items-center gap-2 xl:w-58'>
-        <label className='sr-only' htmlFor='gallery-export-format'>
-          Export format
-        </label>
-        <select
-          id='gallery-export-format'
-          value={selectedFormat ?? ''}
-          onChange={changeFormat}
-          className='gallery-select h-11 w-full px-2 xl:h-8 xl:min-h-8 xl:text-xs'
-          disabled={formats.length === 0 || isBusy || isExporting}
-        >
-          {formats.length > 0 ? (
-            formats.map((format) => (
-              <option key={format} value={format}>
-                {format === 'step' && isScad ? 'STEP (faceted)' : format.toUpperCase()}
-              </option>
-            ))
-          ) : (
-            <option value=''>Format</option>
-          )}
-        </select>
+        <div className='flex min-w-0 [--param-field-h:2.75rem] xl:[--param-field-h:2rem]'>
+          <ParameterSelect
+            id='gallery-export-format'
+            label='Export format'
+            value={selectedFormat ?? ''}
+            placeholder='Format'
+            onChange={onFormatChange}
+            isDisabled={formats.length === 0 || isBusy || isExporting}
+            groups={[
+              {
+                options: formats.map((format) => ({
+                  value: format,
+                  label: format === 'step' && isScad ? 'STEP (faceted)' : format.toUpperCase(),
+                })),
+              },
+            ]}
+          />
+        </div>
         <Button
           size={compact ? 'touch' : 'sm'}
           onClick={onExport}

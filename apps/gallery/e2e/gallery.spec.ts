@@ -24,6 +24,13 @@ const waitForModel = async (page: Page): Promise<void> => {
   await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled({ timeout: 120_000 });
 };
 
+const chooseOption = async (page: Page, label: string, option: string): Promise<void> => {
+  const field = page.getByRole('combobox', { name: label, exact: true });
+  await field.click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+  await expect(field).toHaveText(option);
+};
+
 const exportControlSize = async (container: Locator, height: number) => {
   const [picker, action] = await Promise.all([
     container.getByRole('combobox', { name: 'Export format' }).boundingBox(),
@@ -115,7 +122,7 @@ test('SCAD renders changed parameters and downloads the committed geometry', asy
   await waitForModel(page);
   await expect(page.getByRole('navigation', { name: 'Model panels' })).toBeHidden();
   await expect(page.getByLabel('Model dimensions', { exact: true })).toContainText('100');
-  await page.getByRole('combobox', { name: 'Export format' }).selectOption('glb');
+  await chooseOption(page, 'Export format', 'GLB');
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const download = await pending;
@@ -149,7 +156,7 @@ for (const model of [
     await expect(page.getByRole('complementary', { name: 'Model parameters' })).not.toContainText(
       'no additional editable parameters',
     );
-    await page.getByRole('combobox', { name: 'Export format' }).selectOption('step');
+    await chooseOption(page, 'Export format', 'STEP');
     const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const download = await pending;
@@ -197,7 +204,7 @@ test('mobile layout keeps the viewer and parameter controls usable', async ({ pa
   await expect(page.getByRole('complementary', { name: 'Model parameters' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reset parameters' })).toBeVisible();
   await actions.click();
-  await sheet.getByRole('combobox', { name: 'Export format' }).selectOption('glb');
+  await chooseOption(page, 'Export format', 'GLB');
   const download = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Export', exact: true }).click();
   const exported = await download;
@@ -280,8 +287,7 @@ test('mobile 3MF exports carry the selected plate settings and current geometry'
   await waitForPreview(page);
   await page.getByRole('button', { name: 'Share & export' }).click();
   const sheet = page.getByRole('dialog', { name: 'Share & export' });
-  const format = sheet.getByRole('combobox', { name: 'Export format' });
-  await format.selectOption('3mf');
+  await chooseOption(page, 'Export format', '3MF');
   const selector = sheet.getByRole('combobox', { name: 'Plate preset' });
   await expect(selector).toHaveText('Geometry only');
   await sheet.getByRole('button', { name: 'Save from 3MF…' }).click();
@@ -307,7 +313,7 @@ test('mobile 3MF exports carry the selected plate settings and current geometry'
   expect(JSON.parse(strFromU8(archive[configPath]!))).toEqual(JSON.parse(strFromU8(settings)));
   expect(strFromU8(archive[modelPath]!)).toContain('<triangle ');
   expect(JSON.parse(strFromU8(archive['Metadata/tau_plate.config']!))).toEqual({ name: 'Sample', face: '-Z' });
-  await format.selectOption('stl');
+  await chooseOption(page, 'Export format', 'STL');
   await expect(selector).toHaveCount(0);
 });
 
@@ -325,7 +331,7 @@ test('the Replicad Keyguard carries edits across engines and exports the laser d
   await waitForModel(page);
   expect(await exportControlSize(header, 32)).toBe(initialExportWidth);
   const download = async (format: string) => {
-    await page.getByRole('combobox', { name: 'Export format' }).selectOption(format);
+    await chooseOption(page, 'Export format', format.toUpperCase());
     const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const file = await pending;
@@ -348,8 +354,7 @@ test('the Replicad Keyguard carries edits across engines and exports the laser d
   };
   await choose('type_of_keyguard', 'Laser-Cut');
   await choose('generate', 'first layer for SVG/DXF file');
-  const formats = page.getByRole('combobox', { name: 'Export format' });
-  await expect(formats.locator('option[value="dxf"]')).toBeAttached({ timeout: 120_000 });
+  await waitForModel(page);
   expect(validateDrawingStructure('dxf', await download('dxf'))['entities']).toBeGreaterThan(0);
   expect(validateDrawingStructure('svg', await download('svg'))['paths']).toBeGreaterThan(0);
 });
@@ -393,7 +398,7 @@ test('a failing saved keyguard link stays editable and recovers without exportin
   expect(corrected['Keyguard Frame Info']).toMatchObject({ [frameParameter]: 'yes' });
   expect(corrected['Keyguard Basics']).toMatchObject({ generate: 'keyguard frame' });
 
-  await page.getByRole('combobox', { name: 'Export format' }).selectOption('glb');
+  await chooseOption(page, 'Export format', 'GLB');
   const pending = page.waitForEvent('download');
   await downloadButton.click();
   const download = await pending;
@@ -433,7 +438,7 @@ for (const [query, label] of [
 }
 
 const exportStampGeometry = async (page: Page) => {
-  await page.getByRole('combobox', { name: 'Export format' }).selectOption('glb');
+  await chooseOption(page, 'Export format', 'GLB');
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const download = await pending;
@@ -478,10 +483,8 @@ test('stamp artwork and the handle selector change the real exported geometry', 
 
   // These formats use the browser Assimp worker; STEP is a faceted conversion of the authored SCAD mesh.
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(false);
-  const formatControl = page.getByRole('combobox', { name: 'Export format' });
   const exportConverted = async (format: '3mf' | 'step', label: string): Promise<Uint8Array<ArrayBuffer>> => {
-    await expect(formatControl.getByRole('option', { name: label, exact: true })).toHaveAttribute('value', format);
-    await formatControl.selectOption({ label });
+    await chooseOption(page, 'Export format', label);
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 120_000 }),
       page.getByRole('button', { name: 'Export', exact: true }).click(),
@@ -604,12 +607,22 @@ test('ScanRuler mobile plate follows the job and excludes inspection hardware', 
   await page.getByRole('button', { name: 'Parameters', exact: true }).click();
   const preset = page.getByRole('combobox', { name: 'Preset', exact: true });
   await expect(preset).toHaveText('Side dovetail · M3 hex');
-  await page.getByRole('combobox', { name: 'Groove opening', exact: true }).selectOption('rear');
-  await page.getByRole('combobox', { name: 'Nut standard', exact: true }).selectOption('custom');
-  await expect(page.getByLabel('Across flats (mm)')).toHaveValue('5.5');
+  const filter = page.getByRole('searchbox', { name: 'Filter parameters…' });
+  await filter.fill('groove');
+  await expect(page.getByRole('combobox', { name: 'Arm lock' })).toHaveCount(0);
+  await chooseOption(page, 'Groove opening', 'Rear edge');
+  await filter.clear();
+  await chooseOption(page, 'Nut standard', 'Measured nut');
+  const flats = page.getByRole('spinbutton', { name: 'Across flats (mm)' });
+  await expect(flats).toHaveValue('5.5');
+  await flats.fill('5.65');
+  await flats.press('Enter');
+  await expect.poll(() => readGalleryLocation(new URL(page.url())).parameters['af']).toBe(5.65);
+  await chooseOption(page, 'Clearance per flat', '0.20 mm');
+  expect(readGalleryLocation(new URL(page.url())).parameters['gap']).toBe(0.2);
   await preset.click();
   await page.getByRole('option', { name: 'Handle arms · fit test', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Inspect', exact: true }).selectOption('section');
+  await chooseOption(page, 'Inspect', 'Joint section');
   await page.getByRole('button', { name: 'Share & export' }).click();
   const sheet = page.getByRole('dialog', { name: 'Share & export' });
   const plate = sheet.getByRole('combobox', { name: 'Plate preset' });
