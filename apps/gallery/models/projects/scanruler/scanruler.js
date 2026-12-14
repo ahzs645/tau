@@ -9,6 +9,7 @@ import { configuration, validate, plateName } from './parameters.js';
 import { bedLayout, socketLayout } from './print.js';
 import { plateInfo, profile } from './process.js';
 import { plate } from './plate.js';
+import { createMounts, compactDeck } from './mounts.js';
 import { openRig } from './phone-rig.js';
 
 function inspection(p, model, parts) {
@@ -17,13 +18,18 @@ function inspection(p, model, parts) {
   if (p.layout === 'sockets') {
     if (model.sections[view]) return model.sections[view];
     const name = view === 'handle' ? 'Handle' : 'Midfoot';
-    return [{ ...model.parts[name], kind: 'body' }, ...model.visual.filter((o) => o.name === name)];
+    return [
+      { ...model.parts[name], kind: 'body' },
+      ...(model.deck && name === 'Midfoot' ? [compactDeck(model.deck, false)] : []),
+      ...model.visual.filter((o) => o.name === name),
+    ];
   }
   if (view === 'section') return model.section;
   if (view === 'joint') return model.detail;
   const exploded = view === 'exploded';
   return [
     { ...model.parts.Middle, kind: 'body' },
+    ...(model.deck ? [compactDeck(model.deck, exploded)] : []),
     ...['Left-arm', 'Right-arm'].map((key) => ({
       ...model.parts[key],
       kind: 'arm',
@@ -134,13 +140,14 @@ export async function openModel(files, wasmUrl) {
   );
   const arms = createEngine(module, stock),
     sockets = createSockets(module, stock);
+  const mounts = createMounts(module, stock.Midfoot);
   let latest, rig;
   return async function run(request) {
     if (request.type === 'render') {
       latest = undefined;
       const p = validate(request.parameters);
       if (p.layout === 'rig') {
-        rig ??= openRig(files['H2S.dat']);
+        rig ??= openRig(files['H2S.dat'], mounts);
         const { pieces, preview, details, settings, summary } = rig(p);
         const bytes = await glb(preview, true);
         const name = plateName(p);
@@ -152,12 +159,37 @@ export async function openModel(files, wasmUrl) {
       const model = (pairs ? sockets : arms).generate(cfg, request.verify);
       const pieces = pairs ? socketLayout(model.parts, p.job) : bedLayout(model.parts, p.layout, p.job, model.gauges);
       if (!pieces.length) throw Error('Choose a mounting pair to print a fit test.');
+      if (p.phone && (p.job === 'set' || p.job === 'midfoot')) {
+        model.deck = mounts.phone();
+        pieces.push({ ...model.deck, key: 'Phone mount', offset: [106, pairs ? 185 : 24, 0] });
+      }
       const preview = inspection(p, model, pieces);
       const bytes = await glb(preview, preview === pieces);
       const name = plateName(p);
       const [support, brim, tip] = plateInfo(p.layout, p.job);
       const settings = profile(p.layout, p.job);
-      const details = [pieces.length + (pieces.length === 1 ? ' part · ' : ' parts · ') + support + ' · ' + brim, tip];
+      const details = [
+        pieces.length + (pieces.length === 1 ? ' part' : ' parts') + ' · P1S · PETG · 0.4 mm nozzle',
+        tip,
+      ];
+      if (p.layout === 'original' && p.job === 'midfoot' && (p.phone || !p.pocket))
+        details[1] = 'The bar keeps the original hole pattern.';
+      if (model.deck) {
+        details.push(
+          'Phone mount',
+          'Fit a ¼″-20 × ½″ cap screw from below before attaching the deck. Allow 4.1 mm of socket depth in the clamp. Use two M3 × 30 screws from below the bar and M3 hex nuts in the top pockets.',
+        );
+        if (p.pocket)
+          details.push(
+            'Using both mounts',
+            'Start with the phone upright. The centers are 62 mm apart. Check clamp and gimbal clearance before use.',
+          );
+      }
+      if (p.pocket && (p.job === 'set' || p.job === 'midfoot'))
+        details.push(
+          'DJI Pocket holder',
+          'The holder is part of the 160 mm bar. Check the fit against your original cradle.',
+        );
       if (p.job !== 'gauge' && p.layout !== 'original') details.push('Full set hardware', hardware(cfg));
       latest = { pieces, p, name, bytes };
       return {
@@ -171,7 +203,12 @@ export async function openModel(files, wasmUrl) {
             ' walls · ' +
             settings.sparse_infill_density +
             ' infill. ' +
-            details[0] +
+            support +
+            ' · ' +
+            brim +
+            ' · ' +
+            pieces.length +
+            (pieces.length === 1 ? ' part' : ' parts') +
             '.',
         },
       };

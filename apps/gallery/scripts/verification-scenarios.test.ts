@@ -48,7 +48,7 @@ describe('public gallery verification coverage', () => {
     }
   });
 
-  it('should require all 146 public cases and 570 positive export requests for the full command', async () => {
+  it('should require all 151 public cases and 585 positive export requests for the full command', async () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
     const cases = catalogue.flatMap(({ project }) =>
@@ -57,7 +57,7 @@ describe('public gallery verification coverage', () => {
       ),
     );
     const staticCount = catalogue.filter(({ project }) => project.mode === 'static').length;
-    expect(cases.length + staticCount).toBe(146);
+    expect(cases.length + staticCount).toBe(151);
     const rejections = cases.filter(({ scenario }) => scenario.expectedError !== undefined);
     expect(rejections.map(({ project, scenario }) => `${project.id}/${scenario.name}`).sort()).toEqual([
       'bottle-separator/bed-too-small',
@@ -71,12 +71,12 @@ describe('public gallery verification coverage', () => {
     );
     expect(keyguardRejection?.scenario.parameters?.['generate']).toBe('keyguard frame');
     expect(keyguardRejection?.scenario.parameters?.['have_a_keyguard_frame']).toBe('no');
-    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(141);
+    expect(cases.filter(({ scenario }) => scenario.expectedError === undefined)).toHaveLength(146);
     expect(staticCount).toBe(1);
     const exports = cases
       .filter(({ scenario }) => scenario.expectedError === undefined)
       .flatMap(({ variant }) => variant.exportFormats.filter((format) => format !== 'svg' && format !== 'dxf'));
-    expect(exports).toHaveLength(570);
+    expect(exports).toHaveLength(585);
     expect(
       Object.fromEntries(
         ['glb', 'stl', 'step', '3mf', 'obj'].map((format) => [
@@ -85,10 +85,10 @@ describe('public gallery verification coverage', () => {
         ]),
       ),
     ).toEqual({
-      glb: 141,
-      stl: 132,
+      glb: 146,
+      stl: 137,
       step: 115,
-      '3mf': 126,
+      '3mf': 131,
       // eslint-disable-next-line id-denylist -- Wavefront OBJ is a public export format key.
       obj: 56,
     });
@@ -98,7 +98,7 @@ describe('public gallery verification coverage', () => {
       componentChecks
         .filter(({ project }) => project.id === 'scanruler')
         .map(({ scenario }) => scenario.expectedComponents),
-    ).toEqual([5, 2, 3, 1]);
+    ).toEqual([4, 4, 5, 6, 5, 5, 2, 3, 1]);
     expect(
       cases.filter(({ project, scenario }) => project.id === 'stamp' && scenario.name.startsWith('component-')),
     ).toHaveLength(6);

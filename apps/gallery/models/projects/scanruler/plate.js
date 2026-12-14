@@ -24,7 +24,9 @@ export function plate(pieces, layout, job, bambu, name, rigSettings) {
       const paint =
         bambu &&
         (supports?.[i / 3] === 4 ||
-          (layout === 'handles' && gripSupport(key, job, pos, 3 * idx[i], 3 * idx[i + 1], 3 * idx[i + 2])));
+          (layout === 'handles' &&
+            key !== 'Phone mount' &&
+            gripSupport(key, job, pos, 3 * idx[i], 3 * idx[i + 1], 3 * idx[i + 2])));
       fs.push(
         '<triangle v1="' +
           idx[i] +

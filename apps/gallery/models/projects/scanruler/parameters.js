@@ -9,19 +9,24 @@ export const rigParts = {
   bar: 'Crossbar',
   leftGrip: 'Left handle',
   rightGrip: 'Right handle',
-  deck: '¼″-20 mount',
+  deck: 'Phone mount',
+  rigPocket: 'DJI Pocket holder',
   keeper: 'Tripod nut keeper',
 };
-const groups = {
-  includeHandles: { label: 'Handles', parts: ['leftGrip', 'rightGrip'] },
-  includeMount: { label: 'Camera mount', parts: ['deck', 'keeper'] },
-};
+const grips = ['leftGrip', 'rightGrip'];
 
 export const defaultParameters = {
   joint: 'side',
   includeHandles: true,
-  includeMount: true,
-  ...Object.fromEntries(Object.keys(rigParts).map((key) => [key, true])),
+  bar: true,
+  leftGrip: true,
+  rightGrip: true,
+  deck: true,
+  keeper: true,
+  rigPocket: false,
+  pocketSide: 'left',
+  phone: false,
+  pocket: true,
   ...defaults(),
   job: 'set',
   view: 'plate',
@@ -29,8 +34,8 @@ export const defaultParameters = {
   match: options.match,
   ...Object.fromEntries(pairs.flatMap((pair) => socketKeys.map((key) => [keyFor(pair, key), options[pair][key]]))),
 };
-const setups = { ruler: 'Scan ruler', rig: 'Phone rig', original: 'Original parts' };
-const joints = { side: 'Side dovetail', split: 'Top dovetail' };
+
+const arms = { side: 'Side dovetail', split: 'Top dovetail', handles: 'Handle arms', original: 'Original parts' };
 const jobs = { set: 'Full set', fit: 'Fit test', gauge: 'Slide gauges' };
 const standards = Object.fromEntries(
   Object.entries(families).map(([key, [code, label]]) => [key, code + ' · ' + label]),
@@ -45,9 +50,12 @@ const choices = (items) =>
 export function configuration(parameters) {
   const p = { ...defaultParameters, ...parameters };
   const cfg = Object.fromEntries(Object.keys(defaults()).map((key) => [key, p[key]]));
+  cfg.pocket = p.pocket;
   if (p.layout === 'original') return { ...cfg, face: { mode: 'original' }, ends: { mode: 'original' }, match: false };
   if (p.layout === 'sockets') {
     for (const pair of pairs) cfg[pair] = Object.fromEntries(socketKeys.map((key) => [key, p[keyFor(pair, key)]]));
+    // The phone deck occupies the original 16.5 mm pair.
+    if (p.phone && p.job === 'set') cfg.face.mode = 'original';
     cfg.receiver = p.receiver;
     cfg.match = p.match;
   }
@@ -57,19 +65,18 @@ export function configuration(parameters) {
 // Both the exporter and the controls use the same selection, including on
 // older shared links that stored an individual part as the print job.
 export function selectedRigParts(p) {
-  const selected = p.bar ? ['bar'] : [];
-  for (const [key, group] of Object.entries(groups)) {
-    if (p[key]) selected.push(...group.parts.filter((id) => p[id]));
-  }
-  return selected;
+  return Object.keys(rigParts).filter((key) => p[key] && (!grips.includes(key) || p.includeHandles));
 }
 
 function normalize(parameters) {
   const p = { ...defaultParameters, ...parameters };
   delete p.comb;
-  if (Object.hasOwn(joints, p.layout)) p.joint = p.layout;
+  if (p.includeMount === false) p.deck = p.keeper = false;
+  delete p.includeMount;
+  if (p.layout !== 'rig') p.joint = p.layout;
   if (p.layout === 'rig') {
     if (Object.hasOwn(rigParts, p.job) || p.job === 'comb') {
+      p.includeHandles = true;
       for (const id of Object.keys(rigParts)) p[id] = p.job === id;
       p.job = 'set';
     }
@@ -78,48 +85,61 @@ function normalize(parameters) {
   return p;
 }
 
-// Keep the existing layout IDs in shared URLs while deriving a short setup
-// selector and showing only the options that apply to that setup.
-function setupFor(p) {
-  if (p.layout === 'rig') return 'rig';
-  return p.layout === 'sockets' || p.layout === 'original' ? 'original' : 'ruler';
-}
-
+// Both frame sizes expose the same mount choices. The 160 mm reference
+// includes its cradle in the bar. The 210 mm bar uses a removable shoe.
 function describe(p) {
   const fields = [];
-  const add = (key, label, items, value = p[key]) => fields.push({ key, label, value, options: choices(items) });
+  let section = 'Mounts';
+  const add = (key, label, items, value = p[key]) =>
+    fields.push({ key, label, value, options: choices(items), section });
+  const toggle = (key, label, isDisabled = false, isNested = false, value = p[key]) =>
+    fields.push({ key, label, value, isDisabled, isNested, section });
   const side = p.layout === 'side',
-    sockets = p.layout === 'sockets';
-  const setup = setupFor(p);
-  add('setup', 'Setup', setups, setup);
-  if (setup === 'rig') {
-    const selected = selectedRigParts(p);
-    const part = (key, isNested = false) =>
-      fields.push({ key, label: rigParts[key], isNested, isDisabled: selected.length === 1 && p[key] });
+    sockets = p.layout === 'sockets',
+    rig = p.layout === 'rig';
+  const selected = rig ? selectedRigParts(p) : [];
+  const part = (key, nested) => toggle(key, rigParts[key], selected.length === 1 && p[key], nested);
+  if (rig) {
+    part('deck');
+    part('rigPocket');
+    if (p.rigPocket && p.bar) add('pocketSide', 'Holder side', { left: 'Left', right: 'Right' });
+  } else if (p.job === 'set' || p.job === 'midfoot') {
+    toggle('phone', rigParts.deck);
+    toggle('pocket', rigParts.rigPocket);
+  }
+  section = 'Frame';
+  add('width', 'Bar length', { compact: '160 mm', wide: '210 mm' }, rig ? 'wide' : 'compact');
+  if (rig) {
     part('bar');
-    for (const [key, { label, parts }] of Object.entries(groups)) {
-      const active = parts.filter((id) => selected.includes(id));
-      const value = active.length > 0;
-      fields.push({ key, label, value, isDisabled: value && active.length === selected.length });
-      if (value) for (const id of parts) part(id, true);
-    }
+    const active = grips.filter((id) => selected.includes(id));
+    toggle(
+      'includeHandles',
+      'Handles',
+      active.length > 0 && active.length === selected.length,
+      false,
+      active.length > 0,
+    );
+    if (active.length) for (const id of grips) part(id, true);
+    part('keeper');
+    section = 'Output';
     if (selected.length > 1)
       add('view', 'Inspect', { plate: 'Print plate', assembly: 'Assembly', exploded: 'Exploded assembly' });
     return fields;
   }
-  if (setup === 'original') {
-    fields.push({ key: 'customize', label: 'Customize fasteners', value: sockets });
+  const original = sockets || p.layout === 'original';
+  add('arms', 'Arms', arms, original ? 'original' : p.layout);
+  if (original) {
+    toggle('customize', 'Customize fasteners', false, false, sockets);
     if (!sockets) {
+      section = 'Output';
       add('job', 'Print plate', { midfoot: 'Midfoot', handle: 'Handle' });
       return fields;
     }
-  } else {
-    const handles = p.layout === 'handles';
-    fields.push({ key: 'handleArms', label: 'Handle arms', value: handles });
-    if (!handles) add('layout', 'Joint', joints);
   }
   if (side) add('entry', 'Groove opening', { front: 'Front edge', rear: 'Rear edge' });
-  const samples = !sockets || p.faceMode !== 'original' || p.endsMode !== 'original';
+  section = 'Output';
+  const deckUsesFace = sockets && p.phone && p.job === 'set';
+  const samples = !sockets || (!deckUsesFace && p.faceMode !== 'original') || p.endsMode !== 'original';
   add(
     'job',
     'Print plate',
@@ -129,7 +149,7 @@ function describe(p) {
   if (p.job !== 'gauge') {
     if (sockets) {
       Object.assign(views, { midfoot: 'Midfoot with hardware', handle: 'Handle with hardware' });
-      if (p.faceMode !== 'original') views.face = 'Face section';
+      if (!deckUsesFace && p.faceMode !== 'original') views.face = 'Face section';
       if (p.endsMode !== 'original') views.ends = 'End section';
     } else
       Object.assign(views, {
@@ -141,6 +161,7 @@ function describe(p) {
     add('view', 'Inspect', views);
   }
   function hardware(prefix, label) {
+    section = prefix === 'face' ? 'Face hardware' : prefix === 'ends' ? 'End hardware' : 'Fasteners';
     const field = (name, title, items) => add(keyFor(prefix, name), title, items);
     const mode = p[keyFor(prefix, 'mode')];
     field('mode', label, {
@@ -172,8 +193,8 @@ function describe(p) {
           [4, 'Square'],
         ]);
         fields.push(
-          { key: 'af', label: 'Across flats (mm)', min: (metric[p.thread]?.diam ?? 3) + 1.6, max: 6.4 },
-          { key: 'height', label: 'Thickness (mm)', min: 1, max: 3.2 },
+          { section, key: 'af', label: 'Across flats (mm)', min: (metric[p.thread]?.diam ?? 3) + 1.6, max: 6.4 },
+          { section, key: 'height', label: 'Thickness (mm)', min: 1, max: 3.2 },
         );
       }
       field('gap', 'Clearance per flat', measures([0.1, 0.15, 0.2]));
@@ -186,31 +207,36 @@ function describe(p) {
       );
   }
   if (sockets) {
-    hardware('face', 'Face pair · 16.5 mm');
+    if (!deckUsesFace) hardware('face', 'Face pair · 16.5 mm');
     hardware('ends', 'End pairs · 9.2 mm');
   } else if (p.job !== 'gauge') hardware('', 'Arm lock');
-  return fields;
+  return [...fields.filter((f) => f.section !== 'Output'), ...fields.filter((f) => f.section === 'Output')];
 }
 
 function change(p, key, value) {
   const next = { ...p };
-  if (key === 'setup') {
-    if (value === setupFor(p)) return p;
-    next.layout = value === 'ruler' ? p.joint : value;
-    next.job = value === 'original' ? 'midfoot' : 'set';
+  if (key === 'width') {
+    const wide = value === 'wide';
+    if (wide === (p.layout === 'rig')) return p;
+    if (wide) {
+      next.deck = p.phone;
+      next.rigPocket = p.pocket;
+      if (!selectedRigParts(next).length) next.bar = true;
+    } else {
+      next.phone = p.deck;
+      next.pocket = p.rigPocket;
+    }
+    next.layout = wide ? 'rig' : p.joint;
+    next.job = 'set';
     next.view = 'plate';
-  } else if (key === 'handleArms') {
-    next.layout = value ? 'handles' : p.joint;
+  } else if (key === 'arms') {
+    if (value === 'original' && p.layout === 'sockets') return p;
+    next.layout = value;
   } else if (key === 'customize') {
     next.layout = value ? 'sockets' : 'original';
   } else {
     next[key] = value;
-    // A group switch preserves its child selections. Restore both when the
-    // user previously switched the children off individually.
-    if (Object.hasOwn(groups, key) && value) {
-      const { parts } = groups[key];
-      if (!parts.some((id) => next[id])) for (const id of parts) next[id] = true;
-    }
+    if (key === 'includeHandles' && value && !next.leftGrip && !next.rightGrip) next.leftGrip = next.rightGrip = true;
   }
   for (const field of describe(next)) {
     if (field.options && !field.options.some((option) => option.value === field.value)) {
@@ -232,7 +258,7 @@ export function controls(parameters) {
 
 export function validate(parameters) {
   const p = normalize(parameters);
-  if (!Object.hasOwn(joints, p.joint)) throw Error('Unknown ScanRuler joint.');
+  if (!Object.hasOwn(arms, p.joint) && p.joint !== 'sockets') throw Error('Unknown ScanRuler joint.');
   if (!Object.hasOwn(layouts, p.layout) && !['sockets', 'original', 'rig'].includes(p.layout))
     throw Error('Unknown ScanRuler setup.');
   if (p.layout === 'rig' && p.job !== 'set') throw Error('Unknown phone rig part.');
@@ -256,8 +282,9 @@ export function validate(parameters) {
 export function plateName(p) {
   if (p.layout === 'rig') {
     const selected = selectedRigParts(p);
-    return 'H2S · ' + (selected.length === 1 ? rigParts[selected[0]] : 'Phone rig · ' + selected.length + ' parts');
+    return 'H2S · ' + (selected.length === 1 ? rigParts[selected[0]] : 'Rig · ' + selected.length + ' parts');
   }
+  if (p.layout === 'original' && p.job === 'midfoot' && (p.phone || !p.pocket)) return 'P1S · Midfoot';
   if (p.layout === 'original') return 'P1S · Original ' + (p.job === 'handle' ? 'Handle' : 'Midfoot');
   return 'P1S · ' + (p.job === 'gauge' ? jobs.gauge : (layouts[p.layout] ?? 'Mounting pairs') + ' · ' + jobs[p.job]);
 }

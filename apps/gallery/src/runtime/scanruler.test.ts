@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { controls } from '#models/projects/scanruler/parameters.js';
 
-const parts = ['bar', 'leftGrip', 'rightGrip', 'deck', 'keeper'];
+const parts = ['deck', 'rigPocket', 'bar', 'leftGrip', 'rightGrip', 'keeper'];
 const selected = (parameters: Record<string, unknown>) =>
   controls(parameters)
     .filter((field) => parts.includes(field.key) && field.value === true)
@@ -12,7 +12,8 @@ describe('ScanRuler setup', () => {
     for (const job of parts) {
       expect(selected({ layout: 'rig', job })).toEqual([job]);
     }
-    expect(selected({ layout: 'rig', comb: true, leftGrip: false })).toEqual(['bar', 'rightGrip', 'deck', 'keeper']);
+    expect(selected({ layout: 'rig', comb: true, leftGrip: false })).toEqual(['deck', 'bar', 'rightGrip', 'keeper']);
+    expect(selected({ layout: 'rig', includeMount: false })).toEqual(['bar', 'leftGrip', 'rightGrip']);
     // A retired job must never silently become a full print.
     const retired = { layout: 'rig', job: 'comb' };
     expect(selected(retired)).toEqual([]);

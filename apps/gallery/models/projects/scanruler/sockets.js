@@ -1,3 +1,4 @@
+import { flatBar } from './mounts.js';
 import { spec } from './socket-library.js';
 import { readStock } from './stock.js';
 
@@ -178,6 +179,7 @@ export function createEngine(module, data) {
         Midfoot: stock('Midfoot', useFace, useEnds),
         Handle: stock('Handle', useFace, useEnds && cfg.match),
       };
+      if (!cfg.pocket) base.Midfoot = flatBar(base.Midfoot, save);
       const tools = { Midfoot: [], Handle: [] },
         adds = { Midfoot: [], Handle: [] };
       for (const key of ['face', 'ends']) {

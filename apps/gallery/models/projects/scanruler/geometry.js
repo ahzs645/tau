@@ -1,3 +1,4 @@
+import { flatBar } from './mounts.js';
 import { spec } from './library.js';
 import { readStock } from './stock.js';
 const X = [1, 0, 0],
@@ -452,6 +453,7 @@ export function createEngine(module, data) {
     try {
       const d = spec(c),
         g = d.side ? sideEntry(d) : d.split ? split(d) : handles(d);
+      if (!c.pocket) g.middle = flatBar(g.middle, own);
       if (check) verify(g, d);
       const parts = {
         Middle: mesh(g.middle),
