@@ -83,7 +83,6 @@ export function plate(pieces, layout, job, bambu, name, rigSettings) {
     '[Content_Types].xml': strToU8(
       xml +
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' +
-        (bambu && rigSettings ? '<Default Extension="xml" ContentType="application/xml"/>' : '') +
         config +
         '</Types>',
     ),
@@ -109,17 +108,6 @@ export function plate(pieces, layout, job, bambu, name, rigSettings) {
   if (bambu) {
     files['Metadata/tau_plate.config'] = strToU8(JSON.stringify({ name, face: '-Z' }));
     files['Metadata/project_settings.config'] = rigSettings ?? strToU8(JSON.stringify(profile(layout, job)));
-    if (rigSettings) {
-      // The same first 2 mm on every part lands layers at the tooth, web and ridge heights.
-      const ranges = pieces.map(
-        (_, i) =>
-          '<object id="' +
-          (i + 1) +
-          '"><range min_z="0.2" max_z="0.8"><option opt_key="layer_height">0.1</option></range>' +
-          '<range min_z="0.8" max_z="2"><option opt_key="layer_height">0.15</option></range></object>',
-      );
-      files['Metadata/layer_config_ranges.xml'] = strToU8(xml + '<objects>' + ranges.join('') + '</objects>');
-    }
     files['Metadata/model_settings.config'] = strToU8(
       xml +
         '<config>' +

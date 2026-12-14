@@ -38,12 +38,14 @@ const load = (key: string) => {
 export function ParameterPresets({
   project,
   variant,
+  isSetup,
   parameters,
   defaults,
   onReplace,
   onSwitchPreset,
 }: {
   readonly project: GalleryProject;
+  readonly isSetup: boolean;
   readonly variant: GalleryVariant;
   readonly parameters: Record<string, unknown>;
   readonly defaults: Record<string, unknown>;
@@ -67,6 +69,7 @@ export function ParameterPresets({
       })),
     [saved],
   );
+  const showPicker = !isSetup || personal.length + project.presets.length > 0;
   const options = [...personal, ...builtIn, { id: 'default', name: 'Default', parameters: initial }];
   const matches = (values: Record<string, unknown>) => JSON.stringify(resolveGalleryParameters(defaults, values));
   const current = matches(parameters);
@@ -123,41 +126,45 @@ export function ParameterPresets({
   };
   return (
     <div className='flex min-w-0 items-center gap-1'>
-      <label className='mr-1 text-sm' htmlFor='gallery-preset'>
-        Preset
-      </label>
-      <ParameterSelect
-        id='gallery-preset'
-        label='Preset'
-        value={active?.id ?? ''}
-        placeholder='Custom settings'
-        groups={[
-          {
-            options: [
-              { value: 'default', label: 'Default' },
-              ...builtIn.map((item) => ({ value: item.id, label: item.name })),
-            ],
-          },
-          ...(personal.length > 0
-            ? [
-                {
-                  label: 'Saved on this device',
-                  options: personal.map((item) => ({ value: item.id, label: item.name })),
-                },
-              ]
-            : []),
-          ...other.map((item) => ({
-            options: [
+      {showPicker ? (
+        <>
+          <label className='mr-1 text-sm' htmlFor='gallery-preset'>
+            Preset
+          </label>
+          <ParameterSelect
+            id='gallery-preset'
+            label='Preset'
+            value={active?.id ?? ''}
+            placeholder='Custom settings'
+            groups={[
               {
-                value: item.id,
-                label: item.name,
-                secondary: project.variants.find((engine) => engine.id === item.variantIds[0])?.shortLabel,
+                options: [
+                  { value: 'default', label: 'Default' },
+                  ...builtIn.map((item) => ({ value: item.id, label: item.name })),
+                ],
               },
-            ],
-          })),
-        ]}
-        onChange={select}
-      />
+              ...(personal.length > 0
+                ? [
+                    {
+                      label: 'Saved on this device',
+                      options: personal.map((item) => ({ value: item.id, label: item.name })),
+                    },
+                  ]
+                : []),
+              ...other.map((item) => ({
+                options: [
+                  {
+                    value: item.id,
+                    label: item.name,
+                    secondary: project.variants.find((engine) => engine.id === item.variantIds[0])?.shortLabel,
+                  },
+                ],
+              })),
+            ]}
+            onChange={select}
+          />
+        </>
+      ) : null}
       <Dialog
         open={dialog !== undefined}
         onOpenChange={(open) => {
@@ -171,8 +178,8 @@ export function ParameterPresets({
             aria-label='Save parameter preset'
             title='Save parameter preset'
             variant='ghost'
-            size='icon'
-            className='shrink-0 pointer-coarse:size-11'
+            size={showPicker ? 'icon' : 'touch'}
+            className={showPicker ? 'shrink-0 pointer-coarse:size-11' : 'shrink-0'}
             disabled={unavailable}
             onClick={() => {
               setName('');
@@ -181,6 +188,7 @@ export function ParameterPresets({
             }}
           >
             <Save aria-hidden />
+            {showPicker ? null : 'Save setup'}
           </Button>
         </DialogTrigger>
         {selected ? (

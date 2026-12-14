@@ -11,9 +11,16 @@ export const rigParts = {
   rightGrip: 'Right handle',
   deck: '¼″-20 mount',
   keeper: 'Tripod nut keeper',
-  comb: '22-tooth comb',
 };
+const groups = {
+  includeHandles: { label: 'Handles', parts: ['leftGrip', 'rightGrip'] },
+  includeMount: { label: 'Camera mount', parts: ['deck', 'keeper'] },
+};
+
 export const defaultParameters = {
+  joint: 'side',
+  includeHandles: true,
+  includeMount: true,
   ...Object.fromEntries(Object.keys(rigParts).map((key) => [key, true])),
   ...defaults(),
   job: 'set',
@@ -22,14 +29,8 @@ export const defaultParameters = {
   match: options.match,
   ...Object.fromEntries(pairs.flatMap((pair) => socketKeys.map((key) => [keyFor(pair, key), options[pair][key]]))),
 };
-const armNames = {
-  side: 'Side dovetail',
-  split: 'Top dovetail',
-  handles: 'Handle arms',
-  rig: 'Phone rig · H2S',
-  sockets: 'Face and end fasteners',
-  original: 'Original parts',
-};
+const setups = { ruler: 'Scan ruler', rig: 'Phone rig', original: 'Original parts' };
+const joints = { side: 'Side dovetail', split: 'Top dovetail' };
 const jobs = { set: 'Full set', fit: 'Fit test', gauge: 'Slide gauges' };
 const standards = Object.fromEntries(
   Object.entries(families).map(([key, [code, label]]) => [key, code + ' · ' + label]),
@@ -53,29 +54,69 @@ export function configuration(parameters) {
   return cfg;
 }
 
-// Describe controls from the same tables that size the pockets. Keep inactive
-// fields in the link so switching away and back restores each hardware choice.
-export function controls(parameters) {
+// Both the exporter and the controls use the same selection, including on
+// older shared links that stored an individual part as the print job.
+export function selectedRigParts(p) {
+  const selected = p.bar ? ['bar'] : [];
+  for (const [key, group] of Object.entries(groups)) {
+    if (p[key]) selected.push(...group.parts.filter((id) => p[id]));
+  }
+  return selected;
+}
+
+function normalize(parameters) {
   const p = { ...defaultParameters, ...parameters };
+  delete p.comb;
+  if (Object.hasOwn(joints, p.layout)) p.joint = p.layout;
+  if (p.layout === 'rig') {
+    if (Object.hasOwn(rigParts, p.job) || p.job === 'comb') {
+      for (const id of Object.keys(rigParts)) p[id] = p.job === id;
+      p.job = 'set';
+    }
+    if (selectedRigParts(p).length < 2) p.view = 'plate';
+  }
+  return p;
+}
+
+// Keep the existing layout IDs in shared URLs while deriving a short setup
+// selector and showing only the options that apply to that setup.
+function setupFor(p) {
+  if (p.layout === 'rig') return 'rig';
+  return p.layout === 'sockets' || p.layout === 'original' ? 'original' : 'ruler';
+}
+
+function describe(p) {
   const fields = [];
-  const add = (key, label, items) => fields.push({ key, label, options: choices(items) });
+  const add = (key, label, items, value = p[key]) => fields.push({ key, label, value, options: choices(items) });
   const side = p.layout === 'side',
     sockets = p.layout === 'sockets';
-  add('layout', 'Configuration', armNames);
-  if (p.layout === 'rig') {
-    add('job', 'Print plate', { set: 'Choose parts', ...rigParts });
-    add('view', 'Inspect', { plate: 'Print plate', assembly: 'Assembly', exploded: 'Exploded assembly' });
-    if (p.job === 'set') {
-      const count = Object.keys(rigParts).filter((key) => p[key]).length;
-      for (const [key, label] of Object.entries(rigParts)) {
-        fields.push({ key, label, isDisabled: count === 1 && p[key] });
-      }
+  const setup = setupFor(p);
+  add('setup', 'Setup', setups, setup);
+  if (setup === 'rig') {
+    const selected = selectedRigParts(p);
+    const part = (key, isNested = false) =>
+      fields.push({ key, label: rigParts[key], isNested, isDisabled: selected.length === 1 && p[key] });
+    part('bar');
+    for (const [key, { label, parts }] of Object.entries(groups)) {
+      const active = parts.filter((id) => selected.includes(id));
+      const value = active.length > 0;
+      fields.push({ key, label, value, isDisabled: value && active.length === selected.length });
+      if (value) for (const id of parts) part(id, true);
     }
+    if (selected.length > 1)
+      add('view', 'Inspect', { plate: 'Print plate', assembly: 'Assembly', exploded: 'Exploded assembly' });
     return fields;
   }
-  if (p.layout === 'original') {
-    add('job', 'Print plate', { midfoot: 'Midfoot', handle: 'Handle' });
-    return fields;
+  if (setup === 'original') {
+    fields.push({ key: 'customize', label: 'Customize fasteners', value: sockets });
+    if (!sockets) {
+      add('job', 'Print plate', { midfoot: 'Midfoot', handle: 'Handle' });
+      return fields;
+    }
+  } else {
+    const handles = p.layout === 'handles';
+    fields.push({ key: 'handleArms', label: 'Handle arms', value: handles });
+    if (!handles) add('layout', 'Joint', joints);
   }
   if (side) add('entry', 'Groove opening', { front: 'Front edge', rear: 'Rear edge' });
   const samples = !sockets || p.faceMode !== 'original' || p.endsMode !== 'original';
@@ -151,13 +192,56 @@ export function controls(parameters) {
   return fields;
 }
 
-export function validate(p) {
+function change(p, key, value) {
+  const next = { ...p };
+  if (key === 'setup') {
+    if (value === setupFor(p)) return p;
+    next.layout = value === 'ruler' ? p.joint : value;
+    next.job = value === 'original' ? 'midfoot' : 'set';
+    next.view = 'plate';
+  } else if (key === 'handleArms') {
+    next.layout = value ? 'handles' : p.joint;
+  } else if (key === 'customize') {
+    next.layout = value ? 'sockets' : 'original';
+  } else {
+    next[key] = value;
+    // A group switch preserves its child selections. Restore both when the
+    // user previously switched the children off individually.
+    if (Object.hasOwn(groups, key) && value) {
+      const { parts } = groups[key];
+      if (!parts.some((id) => next[id])) for (const id of parts) next[id] = true;
+    }
+  }
+  for (const field of describe(next)) {
+    if (field.options && !field.options.some((option) => option.value === field.value)) {
+      next[field.key] = field.options[0].value;
+    }
+  }
+  if (next.job === 'gauge' || next.layout === 'original') next.view = 'plate';
+  return normalize(next);
+}
+
+export function controls(parameters) {
+  const p = normalize(parameters);
+  return describe(p).map((field) => ({
+    value: p[field.key],
+    ...field,
+    change: (value) => change(p, field.key, value),
+  }));
+}
+
+export function validate(parameters) {
+  const p = normalize(parameters);
+  if (!Object.hasOwn(joints, p.joint)) throw Error('Unknown ScanRuler joint.');
+  if (!Object.hasOwn(layouts, p.layout) && !['sockets', 'original', 'rig'].includes(p.layout))
+    throw Error('Unknown ScanRuler setup.');
+  if (p.layout === 'rig' && p.job !== 'set') throw Error('Unknown phone rig part.');
   for (const [key, value] of Object.entries(p)) {
     if (!Object.hasOwn(defaultParameters, key) || typeof value !== typeof defaultParameters[key])
       throw Error('Invalid ScanRuler parameter ' + key);
   }
   for (const field of controls(p)) {
-    const value = p[field.key];
+    const { value } = field;
     if (typeof value === 'boolean' && !field.options) continue;
     if (
       field.options
@@ -166,11 +250,12 @@ export function validate(p) {
     )
       throw Error('Check ' + field.label + ' for this configuration.');
   }
+  return p;
 }
 
 export function plateName(p) {
   if (p.layout === 'rig') {
-    const selected = Object.keys(rigParts).filter((key) => (p.job === 'set' ? p[key] : key === p.job));
+    const selected = selectedRigParts(p);
     return 'H2S · ' + (selected.length === 1 ? rigParts[selected[0]] : 'Phone rig · ' + selected.length + ' parts');
   }
   if (p.layout === 'original') return 'P1S · Original ' + (p.job === 'handle' ? 'Handle' : 'Midfoot');

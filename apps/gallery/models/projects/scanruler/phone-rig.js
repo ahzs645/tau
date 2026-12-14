@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { rigParts } from './parameters.js';
+import { rigParts, selectedRigParts } from './parameters.js';
 
 // Original placements on the 340 × 320 mm plate, then the translations for
 // inspection in Z-up millimetres. The grips and deck print upside down.
@@ -9,7 +9,6 @@ const positions = {
   rightGrip: { bed: [241, 182, 0], assembled: [206.789993, 46.998197, 115], flip: true, travel: [0, 36, 0] },
   deck: { bed: [140, 181, 0], assembled: [75, 32, 26.4], flip: true, travel: [0, 0, 52] },
   keeper: { bed: [159, 225, 0], assembled: [94, 5, 7.6], travel: [0, 0, 27] },
-  comb: { bed: [89.288, 83, 0], assembled: [24.288, -65, 0], kind: 'body' },
 };
 
 export function openRig(data) {
@@ -30,9 +29,9 @@ export function openRig(data) {
   const nut = { ...mesh('tripodNut'), key: 'Tripod nut', kind: 'metal' };
 
   return (p) => {
-    const pieces = parts.filter(({ id }) => (p.job === 'set' ? p[id] : p.job === id));
+    const selected = new Set(selectedRigParts(p));
+    const pieces = parts.filter(({ id }) => selected.has(id));
     if (!pieces.length) throw Error('Select at least one part to print.');
-    const selected = new Set(pieces.map(({ id }) => id));
     const exploded = p.view === 'exploded';
     const preview =
       p.view === 'plate'
@@ -45,26 +44,18 @@ export function openRig(data) {
             return { ...piece, pos, offset };
           });
     const summary = pieces.length + (pieces.length === 1 ? ' part' : ' parts') + ' · H2S · PETG · 0.4 mm nozzle';
-    const tip =
-      p.job !== 'set'
-        ? 'Use Choose parts to combine items.'
-        : pieces.length === 1
-          ? 'Add another part before removing the last one.'
-          : 'Use the switches to change the plate.';
-    const details = [summary, 'Textured PEI · 4 walls · 18% gyroid. ' + tip];
+    const details = [summary, 'Textured PEI · 0.20 mm layers · 4 walls · 18% gyroid.'];
+    if (pieces.length === 1) details[1] += ' Add another part before removing the last one.';
     if (selected.has('deck')) {
       if (p.view !== 'plate') preview.push({ ...screw, offset: [0, 0, exploded ? 36 : 0] });
       details.push(
         'Phone or camera mount',
-        'Flip the deck after printing. Use a ¼″-20 × ½″ cap screw from below. Check for a matching bottom socket and 4.1 mm of usable depth. A DJI Osmo without that socket needs an adapter.',
+        'Flip the deck after printing. Use a ¼″-20 × ½″ cap screw from below. Secure the deck with four M3 × 20 screws, washers and M3 hex nuts. Check for a matching bottom socket and 4.1 mm of usable depth. A DJI Osmo without that socket needs an adapter.',
       );
     }
-    if (selected.has('bar') || selected.has('keeper') || selected.has('deck')) {
+    if (selected.has('keeper')) {
       if (p.view !== 'plate' && selected.has('bar')) preview.push({ ...nut, offset: [0, 0, exploded ? 14 : 0] });
-      details.push(
-        'Tripod connection',
-        'Trap a ¼″-20 steel nut under the keeper in the crossbar. Secure the deck with four M3 × 20 screws, washers and M3 hex nuts.',
-      );
+      details.push('Tripod connection', 'Trap a ¼″-20 steel nut under the keeper in the crossbar.');
     }
     if (selected.has('leftGrip') || selected.has('rightGrip')) {
       details.push(
@@ -77,7 +68,7 @@ export function openRig(data) {
       preview,
       details,
       settings: files['project_settings.config'],
-      summary: summary + ' · Textured PEI · 0.10–0.20 mm layers · 4 walls · 18% gyroid.',
+      summary: summary + ' · Textured PEI · 0.20 mm layers · 4 walls · 18% gyroid.',
     };
   };
 }

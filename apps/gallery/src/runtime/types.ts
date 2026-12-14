@@ -45,6 +45,9 @@ export type GalleryStaticOptions = GalleryOperationOptions &
 export type GalleryControl = Readonly<{
   key: string;
   label: string;
+  value: string | number | boolean;
+  change: (value: string | number | boolean) => Record<string, unknown>;
+  isNested?: boolean;
   options?: ReadonlyArray<{ value: string | number | boolean; label: string }>;
   isDisabled?: boolean;
   min?: number;

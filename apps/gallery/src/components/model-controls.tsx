@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { SearchInput } from '@taucad/ui/components/search-input';
+import { cn } from '@taucad/ui/utils/cn';
 import { ParameterSelect } from '@taucad/viewer/parameters/parameter-select';
 import { ParametersBoolean } from '@taucad/viewer/parameters/parameters-boolean';
 import { ParametersNumber } from '@taucad/viewer/parameters/parameters-number';
@@ -7,12 +8,14 @@ import type { GalleryParameterDescription } from '#runtime.js';
 
 /** Dependent model fields use the same widgets as schema fields, retaining inactive values in shared links. */
 export function ModelControls({
+  children,
   controls,
   parameters,
   defaults,
   onReplace,
   details,
 }: {
+  readonly children: React.ReactNode;
   readonly controls: NonNullable<GalleryParameterDescription['controls']>;
   readonly parameters: Record<string, unknown>;
   readonly defaults: Record<string, unknown>;
@@ -22,17 +25,6 @@ export function ModelControls({
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const fields = controls(parameters).filter(({ label }) => label.toLowerCase().includes(query));
-  const update = (key: string, value: unknown) => {
-    const next = { ...parameters, [key]: value };
-    // Recompute dependent choices before rendering a different layout or job.
-    for (const field of controls(next)) {
-      const first = field.options?.[0];
-      if (first && !field.options.some((option) => option.value === next[field.key])) {
-        next[field.key] = first.value;
-      }
-    }
-    onReplace(next);
-  };
   return (
     <div data-slot='parameters' className='flex w-full min-w-0 flex-col gap-2 pb-6 pointer-coarse:[&_input]:text-base'>
       <div className='flex border-b bg-sidebar px-2 py-1.5'>
@@ -49,22 +41,27 @@ export function ModelControls({
           }}
         />
       </div>
+      <p aria-live='polite' className='min-h-4 px-2.5 text-xs font-medium text-muted-foreground'>
+        {details?.[0]}
+      </p>
       <div className='flex flex-col gap-1.5 px-2.5'>
         {fields.length === 0 ? (
           <p role='status' className='text-sm text-muted-foreground'>
             No matching parameters
           </p>
         ) : null}
-        {fields.map(({ key, label, options, min, max, isDisabled }) => {
+        {fields.map(({ key, label, value, change, options, min, max, isDisabled, isNested }) => {
           const id = 'gallery-field-' + key;
-          const value = parameters[key];
           const initial = defaults[key];
           const isToggle = typeof value === 'boolean' && !options;
           return (
             <div
               key={key}
               data-slot='parameter-field'
-              className='relative flex min-h-(--param-field-h) min-w-0 items-center gap-2'
+              className={cn(
+                'relative flex min-h-(--param-field-h) min-w-0 items-center gap-2',
+                isNested && 'ml-2 border-l pl-3',
+              )}
             >
               <label
                 htmlFor={id}
@@ -85,7 +82,7 @@ export function ModelControls({
                   onChange={(selected) => {
                     const chosen = options.find((item) => String(item.value) === selected);
                     if (chosen) {
-                      update(key, chosen.value);
+                      onReplace(change(chosen.value));
                     }
                   }}
                 />
@@ -96,7 +93,7 @@ export function ModelControls({
                   disabled={isDisabled}
                   className="cursor-action after:absolute after:inset-0 after:content-['']"
                   onChange={(checked) => {
-                    update(key, checked);
+                    onReplace(change(checked));
                   }}
                 />
               ) : typeof initial === 'number' ? (
@@ -119,7 +116,7 @@ export function ModelControls({
                     }}
                     edit={{ kind: 'transient' }}
                     onChange={(number) => {
-                      update(key, number);
+                      onReplace(change(number));
                     }}
                   />
                 </div>
@@ -129,13 +126,14 @@ export function ModelControls({
         })}
       </div>
       <div className='flex flex-col gap-2 px-3 pt-2'>
+        {children}
         <p className='text-xs text-muted-foreground'>
           STL and 3MF export the selected print plate. GLB saves the current view.
         </p>
         {details ? (
           <div className='flex flex-col gap-2 border-t pt-3 text-xs text-muted-foreground'>
-            {details.map((line) => (
-              <p key={line} className='whitespace-pre-line odd:font-medium odd:text-foreground'>
+            {details.slice(1).map((line) => (
+              <p key={line} className='whitespace-pre-line even:font-medium even:text-foreground'>
                 {line}
               </p>
             ))}

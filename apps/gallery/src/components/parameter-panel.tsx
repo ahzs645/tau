@@ -202,6 +202,19 @@ export const ParameterPanel = ({
         : undefined,
     [parameterDescription, parameters, components?.parameter],
   );
+  const controls = parameterDescription?.controls;
+  const presets = variant ? (
+    <ParameterPresets
+      key={JSON.stringify([project.id, variant.parameterGroup ?? variant.id])}
+      project={project}
+      variant={variant}
+      isSetup={Boolean(controls)}
+      defaults={parameterDescription?.defaultParameters ?? {}}
+      parameters={parameters}
+      onReplace={onReplace}
+      onSwitchPreset={onSwitchPreset}
+    />
+  ) : null;
   return (
     <aside
       className='gallery-parameters flex min-h-0 min-w-0 flex-col overflow-y-auto border-l bg-background [--param-field-color-focus:var(--color-foreground)] [--param-field-color:var(--color-muted-foreground)] [--param-field-h:1.5rem] pointer-coarse:[--param-field-h:2.5rem]'
@@ -217,17 +230,7 @@ export const ParameterPanel = ({
             Reset
           </Button>
         </div>
-        {variant ? (
-          <ParameterPresets
-            key={JSON.stringify([project.id, variant.parameterGroup ?? variant.id])}
-            project={project}
-            variant={variant}
-            defaults={parameterDescription?.defaultParameters ?? {}}
-            parameters={parameters}
-            onReplace={onReplace}
-            onSwitchPreset={onSwitchPreset}
-          />
-        ) : null}
+        {controls ? null : presets}
         {variant?.notes ? <p className='text-xs text-muted-foreground'>{variant.notes}</p> : null}
         {components ? (
           <div className='flex flex-col gap-1 text-sm'>
@@ -256,14 +259,16 @@ export const ParameterPanel = ({
           />
         ))}
       </div>
-      {parameterDescription?.controls && presentation ? (
+      {controls && presentation ? (
         <ModelControls
-          controls={parameterDescription.controls}
+          controls={controls}
           defaults={presentation.defaultParameters}
           parameters={presentation.parameters}
           onReplace={onReplace}
           details={details}
-        />
+        >
+          {presets}
+        </ModelControls>
       ) : presentation?.jsonSchema && parameterDescription?.parameterManifest ? (
         <div className='gallery-parameter-fields flex min-h-36 w-full flex-1 flex-col'>
           <Parameters

@@ -17,7 +17,7 @@ describe('public gallery verification coverage', () => {
   it('should exercise every authored public preset on its default variant without duplicating special cases', async () => {
     const entries = await readNodeCatalog();
     const catalogue = entries.filter(({ project }) => !project.hidden);
-    expect(catalogue.flatMap(({ project }) => project.presets)).toHaveLength(69);
+    expect(catalogue.flatMap(({ project }) => project.presets)).toHaveLength(53);
     for (const { project } of catalogue) {
       for (const variant of project.variants) {
         const scenarios = verificationScenarios(project, variant, true);
@@ -92,7 +92,13 @@ describe('public gallery verification coverage', () => {
       // eslint-disable-next-line id-denylist -- Wavefront OBJ is a public export format key.
       obj: 56,
     });
-    expect(cases.filter(({ scenario }) => scenario.expectedComponents !== undefined)).toHaveLength(12);
+    const componentChecks = cases.filter(({ scenario }) => scenario.expectedComponents !== undefined);
+    expect(componentChecks.filter(({ project }) => project.id === 'bottle-separator')).toHaveLength(12);
+    expect(
+      componentChecks
+        .filter(({ project }) => project.id === 'scanruler')
+        .map(({ scenario }) => scenario.expectedComponents),
+    ).toEqual([5, 2, 3, 1]);
     expect(
       cases.filter(({ project, scenario }) => project.id === 'stamp' && scenario.name.startsWith('component-')),
     ).toHaveLength(6);

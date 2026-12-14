@@ -138,8 +138,7 @@ export async function openModel(files, wasmUrl) {
   return async function run(request) {
     if (request.type === 'render') {
       latest = undefined;
-      const p = request.parameters;
-      validate(p);
+      const p = validate(request.parameters);
       if (p.layout === 'rig') {
         rig ??= openRig(files['H2S.dat']);
         const { pieces, preview, details, settings, summary } = rig(p);

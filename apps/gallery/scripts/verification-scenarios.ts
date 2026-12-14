@@ -32,6 +32,31 @@ export const verificationScenarios = (
       ),
     );
   }
+  // Cover the configurable branches without publishing combinations as presets.
+  if (withRegressions && project.id === 'scanruler' && variant.id === 'manifold') {
+    scenarios.push(
+      { name: 'front-hex', parameters: { layout: 'side', entry: 'front', mode: 'slot', family: 'iso' } },
+      { name: 'rear-insert', parameters: { layout: 'side', entry: 'rear', mode: 'heat' } },
+      { name: 'side-fit', parameters: { layout: 'side', job: 'fit' } },
+      { name: 'slide-gauges', parameters: { layout: 'side', job: 'gauge' } },
+      { name: 'top-square', parameters: { layout: 'split', family: 'square' } },
+      { name: 'top-fit', parameters: { layout: 'split', job: 'fit', family: 'square' } },
+      { name: 'handle-insert', parameters: { layout: 'handles', mode: 'heat' } },
+      { name: 'handle-fit', parameters: { layout: 'handles', mode: 'heat', job: 'fit' } },
+      { name: 'nut-carriers', parameters: { layout: 'sockets', faceMode: 'dove', endsMode: 'dove' } },
+      { name: 'carrier-fit', parameters: { layout: 'sockets', faceMode: 'dove', endsMode: 'dove', job: 'fit' } },
+      { name: 'midfoot', parameters: { layout: 'original', job: 'midfoot' } },
+      { name: 'handle', parameters: { layout: 'original', job: 'handle' } },
+      { name: 'phone-rig', parameters: { layout: 'rig' }, expectedComponents: 5 },
+      { name: 'grips', parameters: { layout: 'rig', bar: false, includeMount: false }, expectedComponents: 2 },
+      { name: 'tripod-kit', parameters: { layout: 'rig', includeHandles: false }, expectedComponents: 3 },
+      {
+        name: 'mount',
+        parameters: { layout: 'rig', bar: false, includeHandles: false, keeper: false },
+        expectedComponents: 1,
+      },
+    );
+  }
   if (withRegressions && project.id !== 'bottle-separator') {
     scenarios.push(
       ...project.presets
