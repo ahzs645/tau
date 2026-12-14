@@ -26,6 +26,7 @@ export const defaultParameters = {
   rigPocket: false,
   pocketMount: 'bolt',
   barLength: 210,
+  mountGap: 0, // Zero keeps the deck centered as the length changes.
   pocketSide: 'left',
   phone: false,
   pocket: true,
@@ -68,6 +69,27 @@ export function builtInPocket(p) {
   return p.rigPocket && p.pocketMount === 'built';
 }
 
+// The two bases are 60 and 44 mm wide. Keep the Pocket center 39 mm
+// from its end. The opposite span needs 76 mm for the deck seats, the
+// rounded accessory slots (28 to 35 mm) and the handle joint.
+const halfWidths = 30 + 22;
+export const pocketInset = 39;
+const minGap = 4;
+const oppositeInset = 76;
+const mm = (value) => Number(value.toFixed(3));
+
+const maxGap = (length) => mm(length - pocketInset - halfWidths - oppositeInset);
+
+export function mountSpacing(p) {
+  const half = p.barLength / 2;
+  const custom = p.deck && p.rigPocket && Number.isFinite(p.mountGap) && p.mountGap !== 0;
+  const gap = custom ? p.mountGap : mm(half - pocketInset - halfWidths);
+  const distance = mm(halfWidths + gap);
+  const inset = mm(pocketInset + distance);
+  const deckX = custom ? (p.pocketSide === 'left' ? inset : p.barLength - inset) : half;
+  return { gap, min: minGap, max: maxGap(p.barLength), distance, inset, deckX };
+}
+
 // Both the exporter and the controls use the same selection, including on
 // older shared links that stored an individual part as the print job.
 export function selectedRigParts(p) {
@@ -90,6 +112,9 @@ function normalize(parameters) {
       p.job = 'set';
     }
     if (builtInPocket(p)) p.bar = true;
+    if (Number.isFinite(p.mountGap) && p.mountGap !== 0) {
+      p.mountGap = Math.max(minGap, Math.min(maxGap(p.barLength), p.mountGap));
+    }
     if (selectedRigParts(p).length < 2) p.view = 'plate';
   }
   return p;
@@ -130,6 +155,11 @@ function describe(p) {
   add('width', 'Bar type', { compact: 'Fixed · 160 mm', wide: 'Adjustable' }, rig ? 'wide' : 'compact');
   if (rig) {
     fields.push({ section, key: 'barLength', label: 'Length (mm)', min: 190, max: 320 });
+    if (p.deck && p.rigPocket) {
+      const { gap, min, max } = mountSpacing(p);
+      toggle('autoGap', 'Auto gap', false, false, p.mountGap === 0);
+      fields.push({ section, key: 'mountGap', label: 'Mount gap (mm)', min, max, value: gap });
+    }
     part('bar');
     const active = grips.filter((id) => selected.includes(id));
     toggle(
@@ -249,6 +279,8 @@ function change(p, key, value) {
     next.layout = wide ? 'rig' : p.joint;
     next.job = 'set';
     next.view = 'plate';
+  } else if (key === 'autoGap') {
+    next.mountGap = value ? 0 : mountSpacing(p).gap;
   } else if (key === 'arms') {
     if (value === 'original' && p.layout === 'sockets') return p;
     next.layout = value;

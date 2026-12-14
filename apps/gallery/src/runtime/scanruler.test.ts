@@ -45,6 +45,33 @@ describe('ScanRuler setup', () => {
     expect(field(restored, 'pocketMount')?.value).toBe('built');
   });
 
+  it('should limit the gap between both mounts as the bar changes length', () => {
+    const initial = { layout: 'rig', rigPocket: true, barLength: 196.12 };
+    const field = (parameters: Record<string, unknown>, key: string) =>
+      controls(parameters).find((item) => item.key === key);
+    const gap = (parameters: Record<string, unknown>) => field(parameters, 'mountGap');
+    expect(field(initial, 'autoGap')?.value).toBe(true);
+    expect(gap(initial)).toMatchObject({ min: 4, value: 7.06, max: 29.12 });
+    const longer = field(initial, 'barLength')!.change(240);
+    expect(gap(longer)).toMatchObject({ value: 29, max: 73 });
+    const manual = gap(longer)!.change(50);
+    expect(field(manual, 'autoGap')?.value).toBe(false);
+    expect(gap({ ...manual, pocketSide: 'right', pocketMount: 'built' })?.value).toBe(50);
+    const shorter = field(manual, 'barLength')!.change(190);
+    expect(shorter['mountGap']).toBe(23);
+    expect(gap(shorter)).toMatchObject({ min: 4, value: 23, max: 23 });
+    const reset = field(shorter, 'autoGap')!.change(true);
+    expect(gap(reset)?.value).toBe(4);
+    expect(gap(field(reset, 'barLength')!.change(210))?.value).toBe(14);
+    expect(gap({ ...initial, mountGap: 1 })?.value).toBe(4);
+    expect(gap({ ...initial, mountGap: 100 })?.value).toBe(29.12);
+    for (const change of [{ deck: false }, { rigPocket: false }, { layout: 'handles' }]) {
+      const single = { ...manual, ...change };
+      expect(gap(single)).toBeUndefined();
+      expect(field(single, 'autoGap')).toBeUndefined();
+    }
+  });
+
   it('should prevent empty plates while allowing every nonempty selection', () => {
     const selections: string[][] = [[]];
     for (const part of parts) {

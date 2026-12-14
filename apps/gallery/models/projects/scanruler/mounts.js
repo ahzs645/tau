@@ -1,3 +1,4 @@
+import { pocketInset } from './parameters.js';
 import { readStock } from './stock.js';
 
 // The original Midfoot is Y-up. Its flat mounting face is at Y=10.
@@ -81,8 +82,7 @@ export function createMounts(module, midfoot) {
   // The H2S stock has dovetails at both ends and four deck seats around
   // the central tripod socket. Move those three regions as rigid bodies.
   // Only the two straight spans between them change length.
-  function crossbar(stock, length, side) {
-    const mid = length / 2;
+  function crossbar(stock, length, side, deckX) {
     try {
       const original = own(new M(new module.Mesh({ numProp: 3, vertProperties: stock.pos, triVerts: stock.idx })));
       // Close the old slots before splitting so their rounded ends do not
@@ -91,21 +91,22 @@ export function createMounts(module, midfoot) {
       const bar = own(own(filled.asOriginal()).setTolerance(0.0001));
       const before = (s, x) => own(s.trimByPlane([-1, 0, 0], -x));
       const after = (s, x) => own(s.trimByPlane([1, 0, 0], x));
-      const center = move(after(before(bar, 140), 70), mid - 105, 0, 0);
+      const center = move(after(before(bar, 140), 70), deckX - 105, 0, 0);
       const body = [center, before(bar, 30), move(after(bar, 180), length - 210, 0, 0)];
       const cuts = [];
       for (const edge of ['left', 'right']) {
         const x = (u) => (edge === 'left' ? u : length - u);
         const span = (a, b, y, w) => box(Math.min(x(a), x(b)), y, 0, b - a, w, 10);
-        body.push(span(29, mid - 34, 0, 32));
+        const available = x(deckX);
+        body.push(span(29, available - 34, 0, 32));
         if (side === edge) {
           // A solid floor replaces both slots under the cage. Its seating
           // plane is the top of the bar, with no separate shoe or M5 holes.
-          body.push(move(cradle(), x(39) - 22, 0, 0));
-          cuts.push(cylinder(x(39), 16, -1, 11, 7.3));
+          body.push(move(cradle(), x(pocketInset) - 22, 0, 0));
+          cuts.push(cylinder(x(pocketInset), 16, -1, 11, 7.3));
         }
         const start = side === edge ? 69 : 28;
-        const end = mid - 41;
+        const end = available - 41;
         if (end > start + 6) {
           for (const y of [10, 22]) {
             cuts.push(own(M.hull([start, end].map((u) => cylinder(x(u), y, -1, 11, 6.7, 48)))));

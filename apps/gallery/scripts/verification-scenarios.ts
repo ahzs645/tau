@@ -76,13 +76,20 @@ export const verificationScenarios = (
       },
       {
         name: 'built-in-long',
-        parameters: { layout: 'rig', barLength: 320, rigPocket: true, pocketSide: 'right', pocketMount: 'built' },
+        parameters: {
+          layout: 'rig',
+          barLength: 320,
+          rigPocket: true,
+          pocketSide: 'right',
+          pocketMount: 'built',
+          mountGap: 153,
+        },
         expectedComponents: 5,
         expectedWidthMm: 320,
       },
       {
         name: 'bolt-on-adjustable',
-        parameters: { layout: 'rig', barLength: 240, rigPocket: true },
+        parameters: { layout: 'rig', barLength: 240, rigPocket: true, mountGap: 50 },
         expectedComponents: 6,
         expectedWidthMm: 240,
       },

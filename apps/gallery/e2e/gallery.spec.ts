@@ -757,6 +757,22 @@ test('ScanRuler prints the Pocket holder in a resized bar and remembers the atta
   await expect(length).toHaveValue('240');
   await expect(panel.getByRole('combobox', { name: 'Attachment' })).toHaveText('Built-in');
   await expect(panel.getByText(/centers are 81 mm/u)).toBeVisible();
+  const gap = panel.getByRole('spinbutton', { name: 'Mount gap (mm)' });
+  const auto = panel.getByRole('switch', { name: 'Auto gap' });
+  await expect(auto).toBeChecked();
+  await expect(gap).toHaveValue('29');
+  await gap.fill('50');
+  await gap.press('Enter');
+  await expect(auto).not.toBeChecked();
+  await expect(panel.getByText(/centers are 102 mm/u)).toBeVisible();
+  await length.fill('196.12');
+  await length.press('Enter');
+  await expect(gap).toHaveValue('29.12');
+  await expect.poll(() => readGalleryLocation(new URL(page.url())).parameters['mountGap']).toBe(29.12);
+  await page.reload();
+  await waitForModel(page);
+  await expect(gap).toHaveValue('29.12');
+  await expect(panel.getByText(/120.12 mm from the right end/u)).toBeVisible();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const file = await pending;
@@ -765,7 +781,19 @@ test('ScanRuler prints the Pocket holder in a resized bar and remembers the atta
   expect(model.match(/<item /gu)).toHaveLength(5);
   expect(model).toContain('name="Crossbar with DJI Pocket holder"');
   expect(model).not.toContain('name="DJI Pocket holder"');
+  // The phone and tripod share an axis. Measure the keeper seat in the
+  // printed bar, 196.12 − 39 − (22 + 29.12 + 30) = 76 mm from the left.
+  const bar = model.slice(0, model.indexOf('</object>'));
+  const seat = [...bar.matchAll(/<vertex x="([^"]+)" y="[^"]+" z="([^"]+)"/gu)]
+    .filter((vertex) => Math.abs(Number(vertex[2]) - 7.6) < 0.001)
+    .map((vertex) => Number(vertex[1]));
+  expect((Math.min(...seat) + Math.max(...seat)) / 2).toBeCloseTo(76, 2);
   await chooseOption(page, 'Attachment', 'Bolt-on');
   await expect(fasteners).toBeVisible();
   await expect(plate).toHaveText('H2S · Rig · 6 parts');
+  await expect(gap).toHaveValue('29.12');
+  await auto.click();
+  await expect(gap).toHaveValue('7.06');
+  await panel.getByRole('switch', { name: 'Phone mount' }).click();
+  await expect(gap).toHaveCount(0);
 });

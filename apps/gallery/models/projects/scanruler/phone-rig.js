@@ -1,16 +1,16 @@
 import { unzipSync } from 'fflate';
-import { builtInPocket, rigParts, selectedRigParts } from './parameters.js';
+import { builtInPocket, mountSpacing, pocketInset, rigParts, selectedRigParts } from './parameters.js';
 
 // Z-up assembly coordinates in millimetres. The grips and deck print upside down.
-function placement(length, side) {
-  const mid = length / 2;
+function placement(length, side, deckX) {
+  const pocketX = side === 'right' ? length - pocketInset : pocketInset;
   return {
-    bar: { bed: [170 - mid, 132, 0], assembled: [0, 0, 0] },
+    bar: { bed: [170 - length / 2, 132, 0], assembled: [0, 0, 0] },
     leftGrip: { bed: [69, 182, 0], assembled: [-27, 46.998197, 115], flip: true, travel: [0, 36, 0] },
     rightGrip: { bed: [241, 182, 0], assembled: [length - 3.210007, 46.998197, 115], flip: true, travel: [0, 36, 0] },
-    deck: { bed: [140, 181, 0], assembled: [mid - 30, 32, 26.4], flip: true, travel: [0, 0, 52] },
-    rigPocket: { bed: [148, 78, 0], assembled: [side === 'right' ? length - 61 : 17, 0, 10], travel: [0, 0, 52] },
-    keeper: { bed: [159, 225, 0], assembled: [mid - 11, 5, 7.6], travel: [0, 0, 27] },
+    deck: { bed: [140, 181, 0], assembled: [deckX - 30, 32, 26.4], flip: true, travel: [0, 0, 52] },
+    rigPocket: { bed: [148, 78, 0], assembled: [pocketX - 22, 0, 10], travel: [0, 0, 52] },
+    keeper: { bed: [159, 225, 0], assembled: [deckX - 11, 5, 7.6], travel: [0, 0, 27] },
   };
 }
 
@@ -45,11 +45,11 @@ export function openRig(data, mounts) {
   );
   // Keep at most one regenerated bar while switching inspection modes.
   let last;
-  function crossbar(length, side) {
-    if (length === 210 && !side) return parts.bar;
-    if (!last || last.length !== length || last.side !== side) {
-      const shape = mounts.crossbar(parts.bar, length, side);
-      last = { length, side, shape: { ...shape, paint: supports(shape, length) } };
+  function crossbar(length, side, deckX) {
+    if (length === 210 && !side && deckX === 105) return parts.bar;
+    if (!last || last.length !== length || last.side !== side || last.deckX !== deckX) {
+      const shape = mounts.crossbar(parts.bar, length, side, deckX);
+      last = { length, side, deckX, shape: { ...shape, paint: supports(shape, length) } };
     }
     return last.shape;
   }
@@ -59,12 +59,13 @@ export function openRig(data, mounts) {
   return (p) => {
     const selected = new Set(selectedRigParts(p));
     const integrated = builtInPocket(p);
-    const positions = placement(p.barLength, p.pocketSide);
-    const centerShift = p.barLength / 2 - 105;
+    const { deckX, gap, min, max, distance, inset } = mountSpacing(p);
+    const positions = placement(p.barLength, p.pocketSide, deckX);
+    const centerShift = deckX - 105;
     const pieces = [...selected].map((id) => {
       const shape =
         id === 'bar'
-          ? crossbar(p.barLength, integrated ? p.pocketSide : undefined)
+          ? crossbar(p.barLength, integrated ? p.pocketSide : undefined, deckX)
           : id === 'rigPocket'
             ? mounts.pocket()
             : parts[id];
@@ -116,9 +117,11 @@ export function openRig(data, mounts) {
       if (selected.has('deck'))
         details.push(
           'Using both mounts',
-          'The centers are ' +
-            Number((p.barLength / 2 - 39).toFixed(3)) +
-            ' mm apart. Start with the phone upright. Check clearance around the clamp and gimbal before use.',
+          `The bases have a ${gap} mm gap (range ${min}–${max} mm). The centers are ${distance} mm apart. ` +
+            (p.mountGap === 0
+              ? 'Auto gap centers the phone and tripod socket. '
+              : `The phone and tripod socket sit ${inset} mm from the ${p.pocketSide} end. `) +
+            'Start with the phone upright. Check clearance around the clamp and gimbal before use.',
         );
     }
     if (selected.has('keeper')) {

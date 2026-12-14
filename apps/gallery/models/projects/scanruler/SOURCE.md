@@ -12,7 +12,7 @@ The Handle.dat and Midfoot.dat files hold zlib-compressed mesh records in millim
 
 Switch **Phone mount** and **DJI Pocket holder** on independently. Under **Frame**, set **Bar type** to **Fixed · 160 mm** for the original bar with its integrated cradle, or **Adjustable** for a 190–320 mm bar. The adjustable bar starts at 210 mm and accepts either a built-in or a removable holder. Both use the curved walls, openings and retaining lips from the supplied Midfoot. Check the fit with your camera, including any case. The reference does not establish compatibility with every Pocket generation.
 
-Both phone decks take an existing clamp with a ¼″-20 bottom socket. Insert a ¼″-20 × ½″ socket head screw from below before installing the deck. Check the actual screw projection against the usable thread depth. Nominal projection is 4.1 mm. With both mounts installed, start with the phone upright and check the clamp width, cables and gimbal sweep. The mount centers are 62 mm apart on the fixed bar. On the adjustable bar, divide the length by two and subtract 39 mm. A 210 mm bar gives 66 mm of separation and a 240 mm bar gives 81 mm. Test unloaded and use a tether.
+Both phone decks take an existing clamp with a ¼″-20 bottom socket. Insert a ¼″-20 × ½″ socket head screw from below before installing the deck. Check the actual screw projection against the usable thread depth. Nominal projection is 4.1 mm. With both mounts installed, start with the phone upright and check the clamp width, cables and gimbal sweep. The mount centers are 62 mm apart on the fixed bar. With **Auto gap** on the adjustable bar, divide the length by two and subtract 39 mm. A 210 mm bar gives 66 mm of separation and a 240 mm bar gives 81 mm. Test unloaded and use a tether.
 
 ## 160 mm bar · P1S
 
@@ -32,7 +32,11 @@ Print at 100% scale. Start with the clearance gauges for side entry and a fit te
 
 ## Adjustable bar · H2S
 
-Switch the crossbar, left and right handles, tripod nut keeper and mounts on or off. Set **Length (mm)** to the end-to-end length of the crossbar, excluding the grips. The phone deck and tripod socket stay centered. The grip joints and screw seats keep their original dimensions. STL and 3MF include only selected printable parts. GLB saves the selected view, including any preview hardware.
+Switch the crossbar, left and right handles, tripod nut keeper and mounts on or off. Set **Length (mm)** to the end-to-end length of the crossbar, excluding the grips. The phone deck and tripod socket move as one unit. The grip joints and screw seats keep their original dimensions. STL and 3MF include only selected printable parts. GLB saves the selected view, including any preview hardware.
+
+With both mounts enabled, **Frame → Mount gap (mm)** sets the clear distance between the facing edges of the 60 mm phone deck and the 44 mm Pocket base. Add 52 mm to get center spacing. **Auto gap** keeps the phone deck and tripod socket centered, giving a gap of half the bar length minus 91 mm. Editing the gap turns off automatic spacing. Turn it back on to recenter.
+
+The gap runs from 4 mm to the bar length minus 167 mm. This leaves 39 mm from the Pocket center to its end and at least 76 mm from the phone center to the opposite end for the slots and grip joint. Shortening the bar reduces a manual gap if necessary. Changing the holder side mirrors the layout. With a single mount the socket returns to the center. Check the balance on the tripod, particularly with a large offset.
 
 With **DJI Pocket holder** enabled under **Mounts**, choose **Attachment** and **Holder side**. The holder center sits 39 mm from the chosen end.
 
