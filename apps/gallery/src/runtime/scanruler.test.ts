@@ -23,6 +23,28 @@ describe('ScanRuler setup', () => {
     expect(corrected).not.toHaveProperty('comb');
   });
 
+  it('should allow the holder to print alone or as part of the adjustable crossbar', () => {
+    const holder = controls({ layout: 'rig', job: 'rigPocket' });
+    const field = (options: typeof holder, key: string) => options.find((item) => item.key === key);
+    expect(field(holder, 'pocketMount')?.value).toBe('bolt');
+    expect(field(holder, 'barLength')).toMatchObject({ value: 210, min: 190, max: 320 });
+    const built = controls(field(holder, 'pocketMount')!.change('built'));
+    expect(field(built, 'bar')).toMatchObject({ value: true, isDisabled: true });
+    expect(field(built, 'view')).toBeUndefined();
+    expect(field(built, 'rigPocket')?.isDisabled).toBeFalsy();
+    const bar = controls(field(built, 'rigPocket')!.change(false));
+    expect(field(bar, 'pocketMount')).toBeUndefined();
+    expect(field(bar, 'pocketSide')).toBeUndefined();
+    expect(field(bar, 'bar')?.value).toBe(true);
+    const resized = controls(field(built, 'barLength')!.change(240));
+    const compact = controls(field(resized, 'width')!.change('compact'));
+    expect(field(compact, 'barLength')).toBeUndefined();
+    expect(field(compact, 'pocketMount')).toBeUndefined();
+    const restored = controls(field(compact, 'width')!.change('wide'));
+    expect(field(restored, 'barLength')?.value).toBe(240);
+    expect(field(restored, 'pocketMount')?.value).toBe('built');
+  });
+
   it('should prevent empty plates while allowing every nonempty selection', () => {
     const selections: string[][] = [[]];
     for (const part of parts) {

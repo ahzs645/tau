@@ -24,6 +24,8 @@ export const defaultParameters = {
   deck: true,
   keeper: true,
   rigPocket: false,
+  pocketMount: 'bolt',
+  barLength: 210,
   pocketSide: 'left',
   phone: false,
   pocket: true,
@@ -62,10 +64,16 @@ export function configuration(parameters) {
   return cfg;
 }
 
+export function builtInPocket(p) {
+  return p.rigPocket && p.pocketMount === 'built';
+}
+
 // Both the exporter and the controls use the same selection, including on
 // older shared links that stored an individual part as the print job.
 export function selectedRigParts(p) {
-  return Object.keys(rigParts).filter((key) => p[key] && (!grips.includes(key) || p.includeHandles));
+  return Object.keys(rigParts).filter(
+    (key) => p[key] && (!grips.includes(key) || p.includeHandles) && !(key === 'rigPocket' && builtInPocket(p)),
+  );
 }
 
 function normalize(parameters) {
@@ -77,16 +85,18 @@ function normalize(parameters) {
   if (p.layout === 'rig') {
     if (Object.hasOwn(rigParts, p.job) || p.job === 'comb') {
       p.includeHandles = true;
+      p.pocketMount = 'bolt';
       for (const id of Object.keys(rigParts)) p[id] = p.job === id;
       p.job = 'set';
     }
+    if (builtInPocket(p)) p.bar = true;
     if (selectedRigParts(p).length < 2) p.view = 'plate';
   }
   return p;
 }
 
 // Both frame sizes expose the same mount choices. The 160 mm reference
-// includes its cradle in the bar. The 210 mm bar uses a removable shoe.
+// includes its cradle in the bar. The adjustable bar also accepts a bolt-on shoe.
 function describe(p) {
   const fields = [];
   let section = 'Mounts';
@@ -98,18 +108,28 @@ function describe(p) {
     sockets = p.layout === 'sockets',
     rig = p.layout === 'rig';
   const selected = rig ? selectedRigParts(p) : [];
-  const part = (key, nested) => toggle(key, rigParts[key], selected.length === 1 && p[key], nested);
+  const part = (key, nested) =>
+    toggle(
+      key,
+      rigParts[key],
+      (selected.length === 1 && selected[0] === key) || (key === 'bar' && builtInPocket(p)),
+      nested,
+    );
   if (rig) {
     part('deck');
     part('rigPocket');
-    if (p.rigPocket && p.bar) add('pocketSide', 'Holder side', { left: 'Left', right: 'Right' });
+    if (p.rigPocket) {
+      add('pocketMount', 'Attachment', { bolt: 'Bolt-on', built: 'Built-in' });
+      if (p.bar) add('pocketSide', 'Holder side', { left: 'Left', right: 'Right' });
+    }
   } else if (p.job === 'set' || p.job === 'midfoot') {
     toggle('phone', rigParts.deck);
     toggle('pocket', rigParts.rigPocket);
   }
   section = 'Frame';
-  add('width', 'Bar length', { compact: '160 mm', wide: '210 mm' }, rig ? 'wide' : 'compact');
+  add('width', 'Bar type', { compact: 'Fixed · 160 mm', wide: 'Adjustable' }, rig ? 'wide' : 'compact');
   if (rig) {
+    fields.push({ section, key: 'barLength', label: 'Length (mm)', min: 190, max: 320 });
     part('bar');
     const active = grips.filter((id) => selected.includes(id));
     toggle(
@@ -236,6 +256,7 @@ function change(p, key, value) {
     next.layout = value ? 'sockets' : 'original';
   } else {
     next[key] = value;
+    if (builtInPocket(next)) next.bar = true;
     if (key === 'includeHandles' && value && !next.leftGrip && !next.rightGrip) next.leftGrip = next.rightGrip = true;
   }
   for (const field of describe(next)) {
@@ -282,6 +303,7 @@ export function validate(parameters) {
 export function plateName(p) {
   if (p.layout === 'rig') {
     const selected = selectedRigParts(p);
+    if (builtInPocket(p) && selected.length === 1) return 'H2S · Bar with Pocket holder';
     return 'H2S · ' + (selected.length === 1 ? rigParts[selected[0]] : 'Rig · ' + selected.length + ' parts');
   }
   if (p.layout === 'original' && p.job === 'midfoot' && (p.phone || !p.pocket)) return 'P1S · Midfoot';

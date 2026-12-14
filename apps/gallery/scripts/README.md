@@ -29,11 +29,11 @@ The full command runs all public variants and exercises presets in every compati
 | Public projects                             |                                                       22 |
 | Executable variants                         | 46 (16 OpenSCAD, 9 OpenCASCADE, 20 Replicad, 1 Manifold) |
 | Default cases including the static scene    |                                                       47 |
-| Cases including regression scenarios        |                                                      151 |
-| Cases with measured geometry                |                                                      147 |
-| Export requests                             |        585 (146 GLB, 137 STL, 115 STEP, 131 3MF, 56 OBJ) |
+| Cases including regression scenarios        |                                                      154 |
+| Cases with measured geometry                |                                                      150 |
+| Export requests                             |        594 (149 GLB, 140 STL, 115 STEP, 134 3MF, 56 OBJ) |
 | Bottle printability cases / compiled claims |                                                  12 / 24 |
-| Phone rig cases / compiled claims           |                                                   9 / 18 |
+| Phone rig cases / compiled claims           |                                                  12 / 24 |
 
 An export request can return multiple files. The two invalid bottle inputs and the preserved [keyguard frame-disabled preset](../models/projects/keyguard-with-raised-tabs/SOURCE.md) on two engines account for four expected rejections. The hidden Wham source is excluded from the public matrix.
 

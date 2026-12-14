@@ -10,9 +10,9 @@ The Handle.dat and Midfoot.dat files hold zlib-compressed mesh records in millim
 
 ## Mounts
 
-Switch **Phone mount** and **DJI Pocket holder** on independently. Choose **Bar length** under **Frame**. The 160 mm bar includes the cradle in its body. The 210 mm bar accepts a separate holder in either pair of slots. Both use the curved walls, openings and retaining lips from the supplied Midfoot. Check the fit with your camera, including any case. The reference does not establish compatibility with every Pocket generation.
+Switch **Phone mount** and **DJI Pocket holder** on independently. Under **Frame**, set **Bar type** to **Fixed · 160 mm** for the original bar with its integrated cradle, or **Adjustable** for a 190–320 mm bar. The adjustable bar starts at 210 mm and accepts either a built-in or a removable holder. Both use the curved walls, openings and retaining lips from the supplied Midfoot. Check the fit with your camera, including any case. The reference does not establish compatibility with every Pocket generation.
 
-Both phone decks take an existing clamp with a ¼″-20 bottom socket. Insert a ¼″-20 × ½″ socket head screw from below before installing the deck. Check the actual screw projection against the usable thread depth. Nominal projection is 4.1 mm. With both mounts installed, start with the phone upright and check the clamp width, cables and gimbal sweep. Centers are 62 mm apart on the short bar and 66 mm apart on the long bar. Test unloaded and use a tether.
+Both phone decks take an existing clamp with a ¼″-20 bottom socket. Insert a ¼″-20 × ½″ socket head screw from below before installing the deck. Check the actual screw projection against the usable thread depth. Nominal projection is 4.1 mm. With both mounts installed, start with the phone upright and check the clamp width, cables and gimbal sweep. The mount centers are 62 mm apart on the fixed bar. On the adjustable bar, divide the length by two and subtract 39 mm. A 210 mm bar gives 66 mm of separation and a 240 mm bar gives 81 mm. Test unloaded and use a tether.
 
 ## 160 mm bar · P1S
 
@@ -30,12 +30,15 @@ Open the optimized 3MF as a project in Bambu Studio. Confirm the selected P1S or
 
 Print at 100% scale. Start with the clearance gauges for side entry and a fit test for the actual joint. One, two and three marks indicate 0.15, 0.20 and 0.25 mm per side. Check nut dimensions, pilot diameter, screw projection and driver access against your hardware. Digital checks cannot establish printed strength or a load rating.
 
-## 210 mm bar · H2S
+## Adjustable bar · H2S
 
-Switch the crossbar, left and right handles, tripod nut keeper and mounts on or off. Choose **Holder side** to check the assembly with the cradle on the left or right. The same part fits either side. STL and 3MF include only selected printable parts. GLB saves the selected view, including any preview hardware.
+Switch the crossbar, left and right handles, tripod nut keeper and mounts on or off. Set **Length (mm)** to the end-to-end length of the crossbar, excluding the grips. The phone deck and tripod socket stay centered. The grip joints and screw seats keep their original dimensions. STL and 3MF include only selected printable parts. GLB saves the selected view, including any preview hardware.
 
-- Attach the DJI Pocket holder with two M5 × 20 screws through opposite slots from below. Use 1 mm thick washers with a 12 mm outside diameter under the heads and two M5 hex nuts in the floor pockets. Confirm that neither screw projects above the floor before inserting a camera.
-- Flip the phone deck and use four M3 × 20 screws, washers and M3 hex nuts. Trap a ¼″-20 steel nut in the bar under the keeper for the tripod.
-- Secure each grip with two M3 × 12 screws and two M3 hex nuts.
+With **DJI Pocket holder** enabled under **Mounts**, choose **Attachment** and **Holder side**. The holder center sits 39 mm from the chosen end.
 
-The H2S.dat ZIP contains the five base rig parts and their support painting. The mounts.js module builds the bolt-on Pocket holder and the compact phone deck. Each part has little-endian float32 XYZ vertices in millimetres, uint32 triangle indices and optional support painting bytes in triangle order. The cap screw and tripod nut are separate inspection meshes. The project settings use Bambu Studio 02.09.02.65, Generic PETG, a 0.4 mm nozzle and textured PEI. The profile uses 0.20 mm layers. Check your installed plate and filament before slicing.
+- **Built-in** prints the cradle and bar as one part. Its floor sits 10 mm lower than the bolt-on floor. No M5 hardware is needed.
+- **Bolt-on** prints a removable holder that fits either side. Attach it with two M5 × 20 socket-head screws through opposite slots from below. Use 1 mm thick washers with a 12 mm outside diameter under the heads and two M5 hex nuts in the floor pockets. Confirm that neither screw projects above the floor before inserting a camera.
+- Flip the phone deck and use four M3 × 20 socket-head screws, four 0.5 mm thick washers with a 7 mm outside diameter and four M3 hex nuts. Trap a ¼″-20 steel nut in the bar under the keeper for the tripod.
+- Secure each grip with two M3 × 12 socket-head screws and two M3 hex nuts.
+
+The H2S.dat ZIP contains the five base rig parts and their support painting. The mounts.js module builds the adjustable bar, both Pocket holder options and the compact phone deck. Each part has little-endian float32 XYZ vertices in millimetres, uint32 triangle indices and optional support painting bytes in triangle order. The cap screw and tripod nut are separate inspection meshes. The project settings use Bambu Studio 02.09.02.65, Generic PETG, a 0.4 mm nozzle and textured PEI. The profile uses 0.20 mm layers. Check your installed plate and filament before slicing.

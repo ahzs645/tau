@@ -6,7 +6,7 @@ export function flatBar(solid, own) {
   return own(own(solid.trimByPlane([0, -1, 0], -10)).simplify(0.00005));
 }
 
-// Build the two add-ons in print orientation once per worker. Only triangle
+// Build the mounts and adjustable bar in print orientation. Only triangle
 // arrays survive a build, so changing switches never retains WASM solids.
 export function createMounts(module, midfoot) {
   const M = module.Manifold;
@@ -48,13 +48,24 @@ export function createMounts(module, midfoot) {
     return own(M.difference([blank(22), ...cuts]));
   }
 
-  // 210 mm bar. Reuse the actual curved walls, windows and lips of the
-  // uploaded cradle, replacing only its integral floor with a bolt-on shoe.
-  function pocket() {
-    const source = own(new M(new module.Mesh(readStock(midfoot, false, false))));
+  // Both attachment methods reuse the walls, windows and lips from the
+  // reference cradle. Its floor is flush with the bar when printed in place.
+  function cradle() {
+    const stock = readStock(midfoot, false, false);
+    // Remove STL roundoff where the outer walls meet the sides of the bar.
+    for (let i = 2; i < stock.vertProperties.length; i += 3) {
+      const z = stock.vertProperties[i];
+      if (Math.abs(z) < 0.00002) stock.vertProperties[i] = 0;
+      if (Math.abs(z - 32) < 0.00002) stock.vertProperties[i] = 32;
+    }
+    const source = own(new M(new module.Mesh(stock)));
     const cage = own(source.intersect(box(84, 9.8, -1, 42, 41, 34)));
     const upright = own(cage.transform([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, -83, 32, 0, 1]));
-    const body = own(M.union([blank(10), upright]));
+    return own(M.union([blank(10), upright]));
+  }
+
+  function pocket() {
+    const body = cradle();
     // Two diagonal M5 bolts through the existing 6.7 mm slots. Both nuts
     // load from above, recessed below the device seating plane.
     const cuts = [cylinder(22, 16, -1, 11, 7.3)];
@@ -66,7 +77,52 @@ export function createMounts(module, midfoot) {
     }
     return own(M.difference([body, ...cuts]));
   }
+
+  // The H2S stock has dovetails at both ends and four deck seats around
+  // the central tripod socket. Move those three regions as rigid bodies.
+  // Only the two straight spans between them change length.
+  function crossbar(stock, length, side) {
+    const mid = length / 2;
+    try {
+      const original = own(new M(new module.Mesh({ numProp: 3, vertProperties: stock.pos, triVerts: stock.idx })));
+      // Close the old slots before splitting so their rounded ends do not
+      // leave nearly coincident vertices along the new slot walls.
+      const filled = own(M.union([original, box(24, 5, 0, 45, 22, 10), box(141, 5, 0, 45, 22, 10)]));
+      const bar = own(own(filled.asOriginal()).setTolerance(0.0001));
+      const before = (s, x) => own(s.trimByPlane([-1, 0, 0], -x));
+      const after = (s, x) => own(s.trimByPlane([1, 0, 0], x));
+      const center = move(after(before(bar, 140), 70), mid - 105, 0, 0);
+      const body = [center, before(bar, 30), move(after(bar, 180), length - 210, 0, 0)];
+      const cuts = [];
+      for (const edge of ['left', 'right']) {
+        const x = (u) => (edge === 'left' ? u : length - u);
+        const span = (a, b, y, w) => box(Math.min(x(a), x(b)), y, 0, b - a, w, 10);
+        body.push(span(29, mid - 34, 0, 32));
+        if (side === edge) {
+          // A solid floor replaces both slots under the cage. Its seating
+          // plane is the top of the bar, with no separate shoe or M5 holes.
+          body.push(move(cradle(), x(39) - 22, 0, 0));
+          cuts.push(cylinder(x(39), 16, -1, 11, 7.3));
+        }
+        const start = side === edge ? 69 : 28;
+        const end = mid - 41;
+        if (end > start + 6) {
+          for (const y of [10, 22]) {
+            cuts.push(own(M.hull([start, end].map((u) => cylinder(x(u), y, -1, 11, 6.7, 48)))));
+          }
+        }
+      }
+      const cut = own(M.difference([own(M.union(body)), ...cuts]));
+      const shape = own(own(cut.asOriginal()).simplify(0.0002));
+      if (shape.status() !== 'NoError' || shape.isEmpty()) throw Error('Unable to build the crossbar.');
+      const { vertProperties: pos, triVerts: idx } = shape.getMesh();
+      return { pos, idx };
+    } finally {
+      while (pool.length) pool.pop().delete();
+    }
+  }
   return {
+    crossbar,
     phone: () => build('phone', phone),
     pocket: () => build('pocket', pocket),
   };
